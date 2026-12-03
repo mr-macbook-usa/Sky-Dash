@@ -46,7 +46,8 @@
 <div id="hud">
   <div>
     <div class="big" id="dist">0 ft</div>
-    <div class="small" id="lvl">Level 1</div>
+    <div class="small" id="lvl">Level 1 · Troposphere</div>
+    <div class="small" id="alt">Altitude 0 ft · gravity 100%</div>
   </div>
   <div class="right">
     <div>🪙 <span id="coins">0</span></div>
@@ -58,7 +59,7 @@
 <div id="overlay">
   <div class="panel">
     <h1 id="title">SKY DASH</h1>
-    <p id="msg">Run forever. It only gets harder.</p>
+    <p id="msg">Climb from the clouds all the way to outer space.</p>
     <div id="stats"></div>
     <div id="charsWrap"><h2>CHARACTER <span id="charCount" style="color:#8a90aa;font-weight:500"></span></h2><div id="chars"></div></div>
     <button id="play">Play</button>
@@ -93,25 +94,39 @@ const meters = x => Math.max(0, Math.floor(x / 40));
 const diffAt = x => clamp(meters(x) / 2500, 0, 1);                      // 0 → 1 over first 2500 m
 const speedAt = x => { const m = meters(x); return 330 + 340*(1 - Math.exp(-m/1200)) + m*0.015; }; // keeps creeping up forever
 const LEVEL_FT = 1000;
-const SPACE_FT = 6000;                                                  // after the six sky themes you reach space
-const spaceAt = x => clamp((feet(x) - SPACE_FT) / 150, 0, 1);          // eases in over 150 ft
-const gravMul = s => lerp(1, 0.55, s), jumpMul = s => lerp(1, 0.85, s); // lower gravity, slightly softer jumps = floaty
-const feet = x => Math.max(0, Math.floor(x / 12)); // 12 px ≈ 1 ft
+const feet = x => Math.max(0, Math.floor(x / 12)); // 12 px ≈ 1 ft of run
 
-const THEMES = [
-  {name:'Morning Skies', sky:['#4fb7f5','#c8efff'], far:'#9cc4e6', near:'#78a8d3', body:'#3d5a80', top:'#7bd389', cloud:'rgba(255,255,255,.85)'},
-  {name:'Golden Hour',   sky:['#ff7e5f','#ffd08a'], far:'#e39a7d', near:'#c06b67', body:'#5a2a41', top:'#ffb26b', cloud:'rgba(255,236,214,.8)'},
-  {name:'Twilight',      sky:['#3a1c71','#d76d77'], far:'#7a4b8f', near:'#5b3474', body:'#2b1640', top:'#ff8fb1', cloud:'rgba(255,200,230,.45)'},
-  {name:'Midnight',      sky:['#0f2027','#2c5364'], far:'#24455a', near:'#183447', body:'#0c1a24', top:'#4fd1c5', cloud:'rgba(200,240,255,.18)'},
-  {name:'Lava Ridge',    sky:['#2b0a0a','#8a2a0e'], far:'#5c1d12', near:'#40130c', body:'#1c0907', top:'#ff6a2b', cloud:'rgba(255,140,80,.2)'},
-  {name:'Frost Peaks',   sky:['#6fa7d8','#eaf6ff'], far:'#b9d6ee', near:'#93bde0', body:'#4a6c8f', top:'#f2fbff', cloud:'rgba(255,255,255,.9)'},
+// ---------- the real atmosphere, sped up: each 1,000 ft of running climbs one layer ----------
+const LAYERS = [
+  {ft:0,    name:'Troposphere',       sub:'Where all the weather happens',                 body:'#3d5a80', top:'#7bd389'},
+  {ft:1000, name:'High clouds',       sub:'Wispy cirrus clouds made of ice crystals',      body:'#4a6c8f', top:'#f2fbff'},
+  {ft:2000, name:'Cruising altitude', sub:'Passenger jets fly up here, around 35,000 ft',  body:'#3f5675', top:'#e6f0ff'},
+  {ft:3000, name:'Stratosphere',      sub:'The ozone layer · weather balloons drift here', body:'#2f3c5a', top:'#9fc4ff'},
+  {ft:4000, name:'Mesosphere',        sub:'Meteors burn up here as shooting stars',        body:'#2a2d45', top:'#c7b8ff'},
+  {ft:5000, name:'Thermosphere',      sub:'Auroras glow · the air is almost gone',         body:'#232a3d', top:'#7dffb0'},
+  {ft:6000, name:'Space',             sub:'You crossed the Kármán line, 100 km up!',       body:'#3b3f55', top:'#b9c0d9', space:true},
+  {ft:7000, name:'Low Earth orbit',   sub:'The space station circles about 400 km up',     body:'#454a60', top:'#d0d6e8', space:true},
+  {ft:8000, name:'Deep space',        sub:'Next stop: the Moon',                           body:'#3a3a46', top:'#d9d9e3', space:true},
 ];
-const SPACE_THEMES = [
-  {name:'Low Orbit', space:true, sky:['#04050d','#1b2a5a'], far:'#2a3050', near:'#1d2140', body:'#3b3f55', top:'#b9c0d9', planet:['#4fb7f5','#7bd389'], ring:false},
-  {name:'Nebula',    space:true, sky:['#0d0320','#4a1a5e'], far:'#3a2150', near:'#2a173d', body:'#2e2340', top:'#c38cff', planet:['#ff8fb1','#ffd08a'], ring:true},
-  {name:'Moon Base', space:true, sky:['#000000','#1c1c2a'], far:'#3a3a46', near:'#2a2a35', body:'#55555f', top:'#d9d9e3', planet:['#ffb26b','#ff6a2b'], ring:true},
-];
-const themeFor = lvl => lvl <= THEMES.length ? THEMES[lvl - 1] : SPACE_THEMES[(lvl - THEMES.length - 1) % SPACE_THEMES.length];
+const layerAt = ft => { let l = LAYERS[0]; for (const L of LAYERS) if (ft >= L.ft) l = L; return l; };
+// game feet → real altitude in feet (Kármán line = 328,084 ft = 100 km; ISS ≈ 400 km)
+const ALT = [[0,0],[1000,6500],[2000,20000],[3000,45000],[4000,160000],[5000,280000],[6000,328084],[7000,1312000]];
+function realAlt(ft){
+  for (let i = 1; i < ALT.length; i++) if (ft <= ALT[i][0]){ const [a0, b0] = ALT[i-1], [a1, b1] = ALT[i]; return b0 + (b1 - b0) * (ft - a0) / (a1 - a0); }
+  const [a0, b0] = ALT[ALT.length-2], [a1, b1] = ALT[ALT.length-1]; return b1 + (ft - a1) * (b1 - b0) / (a1 - a0);
+}
+const fmtAlt = a => a >= 1e6 ? (a/1e6).toFixed(2) + 'M ft' : Math.round(a).toLocaleString() + ' ft';
+// gravity eases off smoothly from cruising altitude up to space
+const spaceAt = x => { const t = clamp((feet(x) - 2000) / 4000, 0, 1); return t*t*(3 - 2*t); };
+const gravMul = s => lerp(1, 0.55, s), jumpMul = s => lerp(1, 0.85, s);
+// the sky darkens continuously with height
+const SKY = [[0,'#4fb7f5','#c8efff'],[1000,'#3f9fe6','#bfe6fb'],[2000,'#2a7fcf','#a6d6f3'],[3000,'#123f8a','#5fa2dc'],[4000,'#061a45','#2d63a3'],[5000,'#020a22','#173763'],[6000,'#000005','#060c1e']];
+const hex = c => [1,3,5].map(i => parseInt(c.slice(i, i+2), 16));
+const mix = (a, b, t) => 'rgb(' + hex(a).map((v, i) => Math.round(lerp(v, hex(b)[i], t))).join(',') + ')';
+function skyAt(ft){
+  for (let i = 1; i < SKY.length; i++) if (ft < SKY[i][0]){ const t = (ft - SKY[i-1][0]) / (SKY[i][0] - SKY[i-1][0]); return [mix(SKY[i-1][1], SKY[i][1], t), mix(SKY[i-1][2], SKY[i][2], t)]; }
+  return [SKY[SKY.length-1][1], SKY[SKY.length-1][2]];
+}
 
 // ---------- characters (unlock by furthest distance ever reached) ----------
 const CHARS = [
@@ -137,7 +152,7 @@ let best = 0;
 try { best = +localStorage.getItem('skydash_best_ft') || 0; } catch(e) {}
 
 const $ = id => document.getElementById(id);
-const hud = {dist:$('dist'), lvl:$('lvl'), coins:$('coins'), best:$('best')};
+const hud = {dist:$('dist'), lvl:$('lvl'), alt:$('alt'), coins:$('coins'), best:$('best')};
 hud.best.textContent = best;
 
 function reset(){
@@ -145,7 +160,7 @@ function reset(){
   coins = []; parts = []; trail = []; newUnlocks = [];
   pl = {x:0, y:360, w:32, h:40, vy:0, prevY:360, ground:plats[0], jumps:0, coyote:0, buffer:0, held:false, sx:1, sy:1, spin:0};
   camX = pl.x - W*0.28; time = 0; coinCount = 0; stomps = 0; floats = []; level = 1; shake = 0; banner = {t:0, text:''}; unlockBanner = {t:0};
-  theme = THEMES[0];
+  theme = LAYERS[0];
   while (lastEnd() < camX + W + 800) genNext();
 }
 function mkPlat(x, y, w, type){
@@ -391,12 +406,12 @@ function update(dt){
   // level-ups
   const ft = feet(pl.x), nl = Math.floor(ft / LEVEL_FT) + 1;
   if (nl > level){
-    const wasSpace = theme.space;
-    level = nl; theme = themeFor(level);
-    banner = theme.space && !wasSpace
-      ? {t:3, max:3, text:'🚀 SPACE!', sub:'Low gravity · jumps float further'}
-      : {t:2.2, text:`LEVEL ${level}`, sub: theme.name + ' · faster!'};
-    sfx.level(); if (theme.space && !wasSpace) sfx.unlock();
+    const prev = theme;
+    level = nl; theme = layerAt(ft);
+    banner = theme === prev
+      ? {t:2.2, text:`LEVEL ${level}`, sub: theme.name + ' · faster!'}
+      : {t:3, max:3, text: theme.name === 'Space' ? '🚀 SPACE!' : theme.name.toUpperCase(), sub: theme.sub};
+    sfx.level(); if (theme.name === 'Space' && prev !== theme) sfx.unlock();
   }
   if (banner.t > 0) banner.t -= dt;
 
@@ -412,7 +427,8 @@ function update(dt){
   if (unlockBanner.t > 0) unlockBanner.t -= dt;
 
   hud.dist.textContent = ft.toLocaleString() + ' ft';
-  hud.lvl.textContent = 'Level ' + level + (sz > 0 ? ' · 🚀 low gravity' : '');
+  hud.lvl.textContent = 'Level ' + level + ' · ' + theme.name;
+  hud.alt.textContent = 'Altitude ' + fmtAlt(realAlt(ft)) + ' · gravity ' + Math.round(gm*100) + '%';
   hud.coins.textContent = coinCount;
 }
 
@@ -553,44 +569,159 @@ function render(){
   ctx.translate(0, viewTop);
   if (shake > 0) ctx.translate(rand(-shake, shake), rand(-shake, shake));
 
-  // sky
+  const f = feet(camX + W*0.28);
+  const fd = (a, b, e = 250) => clamp((f - a)/e + 1, 0, 1) * clamp((b - f)/e + 1, 0, 1);
+  const wrap = (v, span) => ((v % span) + span) % span;
+  let a;
+
+  // sky: darkens continuously with altitude
+  const [skyTop, skyBot] = skyAt(f);
   const g = ctx.createLinearGradient(0, -viewTop, 0, H);
-  g.addColorStop(0, theme.sky[0]); g.addColorStop(1, theme.sky[1]);
+  g.addColorStop(0, skyTop); g.addColorStop(1, skyBot);
   ctx.fillStyle = g; ctx.fillRect(-30, -viewTop - 30, W + 60, H + viewTop + 60);
 
-  if (theme.space){
-    // stars (three parallax depths, twinkling)
+  // stars come out as the air thins
+  if ((a = clamp((f - 2600) / 2200, 0, 1)) > 0){
     const sh = H + viewTop;
-    for (let i = 0; i < 110; i++){
+    for (let i = 0; i < 120; i++){
       const depth = 0.02 + (i % 3)*0.02, span = W + 40;
-      const x = (((i*733) % 997) / 997 * span - camX*depth) % span; const sx = (x + span) % span - 20;
-      const y = ((i*389) % 1000) / 1000 * sh * 0.85 - viewTop;
-      ctx.globalAlpha = 0.45 + 0.55*Math.abs(Math.sin(time*1.5 + i));
-      ctx.fillStyle = i % 7 ? '#fff' : '#ffe9a8'; ctx.fillRect(sx, y, 1.5 + (i % 3)*0.7, 1.5 + (i % 3)*0.7);
+      const sx = wrap(((i*733) % 997) / 997 * span - camX*depth, span) - 20, sy = ((i*389) % 1000) / 1000 * sh * 0.8 - viewTop;
+      ctx.globalAlpha = a * (f > 6000 ? 1 : 0.5 + 0.5*Math.abs(Math.sin(time*1.5 + i))); // stars stop twinkling once there's no air
+      ctx.fillStyle = i % 7 ? '#fff' : '#ffe9a8'; ctx.fillRect(sx, sy, 1.4 + (i % 3)*0.7, 1.4 + (i % 3)*0.7);
     }
-    ctx.globalAlpha = 1;
-    // planet
-    const px = W*0.78 - (camX*0.004 % 60), py = 110 - viewTop*0.5, pr = 58;
-    const pg = ctx.createRadialGradient(px - 20, py - 20, 8, px, py, pr);
-    pg.addColorStop(0, theme.planet[1]); pg.addColorStop(1, theme.planet[0]);
-    if (theme.ring){ ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(px, py, pr*1.7, pr*0.35, -0.3, Math.PI, Math.PI*2); ctx.stroke(); }
-    ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI*2); ctx.fill();
-    ctx.save(); ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI*2); ctx.clip();
-    ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.rect(px - pr, py - pr, pr*2, pr*2); ctx.arc(px - 16, py - 14, pr, 0, Math.PI*2); ctx.fill('evenodd');
+  }
+  // the Moon, deep space
+  if ((a = clamp((f - 7600) / 400, 0, 1)) > 0){
+    ctx.globalAlpha = a; const mx = W*0.8, my = 100 - viewTop*0.4, mr = 46;
+    ctx.fillStyle = '#d8d8d2'; ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = 'rgba(120,120,115,.35)';
+    for (const [cx, cy, r] of [[-14,-10,10],[12,8,8],[-4,18,6],[18,-16,5],[-22,10,4]]){ ctx.beginPath(); ctx.arc(mx + cx, my + cy, r, 0, Math.PI*2); ctx.fill(); }
+    ctx.save(); ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI*2); ctx.clip();
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.rect(mx - mr, my - mr, mr*2, mr*2); ctx.arc(mx - 18, my - 8, mr, 0, Math.PI*2); ctx.fill('evenodd');
     ctx.restore();
-    if (theme.ring){ ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(px, py, pr*1.7, pr*0.35, -0.3, 0, Math.PI); ctx.stroke(); }
-  } else {
-  // clouds
-  ctx.fillStyle = theme.cloud;
-  for (let i = 0; i < 7; i++){
-    const span = W + 400, x = ((i*389 - camX*0.08) % span + span) % span - 200, y = 50 + (i*97 % 170);
-    ctx.beginPath(); ctx.ellipse(x, y, 60, 18, 0, 0, Math.PI*2); ctx.ellipse(x + 34, y - 10, 38, 20, 0, 0, Math.PI*2);
-    ctx.ellipse(x - 30, y - 6, 30, 14, 0, 0, Math.PI*2); ctx.fill();
   }
+  // auroras, thermosphere
+  if ((a = fd(4900, 6400)) > 0){
+    for (let k = 0; k < 3; k++){
+      const ag = ctx.createLinearGradient(0, 0, 0, 110);
+      ag.addColorStop(0, k === 1 ? 'rgba(190,120,255,0)' : 'rgba(80,255,170,0)');
+      ag.addColorStop(0.3, k === 1 ? 'rgba(190,120,255,.55)' : 'rgba(80,255,170,.6)');
+      ag.addColorStop(1, 'rgba(80,255,170,0)');
+      ctx.fillStyle = ag; ctx.globalAlpha = a * 0.5;
+      for (let x = -10; x < W + 10; x += 6){
+        const y = 40 + k*30 + Math.sin(x*0.008 + time*0.7 + k*2 - camX*0.0004) * 22 + Math.sin(x*0.03 + time*1.3) * 5;
+        ctx.save(); ctx.translate(x, y); ctx.fillRect(0, 0, 6.5, 110); ctx.restore();
+      }
+    }
   }
+  ctx.globalAlpha = 1;
 
-  hills(0.15, 330, 40, 0.004, theme.far);
-  hills(0.35, 410, 35, 0.007, theme.near);
+  // the Earth below, curving more the higher you go
+  if ((a = clamp((f - 2700) / 500, 0, 1)) > 0){
+    const t = clamp((f - 3000) / 4500, 0, 1), R = lerp(5000, 1000, t), ey = lerp(400, 300, t) + (1 - a)*120, cx = W/2, cy = ey + R;
+    ctx.globalAlpha = a;
+    const glow = ctx.createRadialGradient(cx, cy, R - 10, cx, cy, R + 45);
+    glow.addColorStop(0, 'rgba(140,210,255,.9)'); glow.addColorStop(0.35, 'rgba(90,170,255,.45)'); glow.addColorStop(1, 'rgba(90,170,255,0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, R + 45, 0, Math.PI*2); ctx.fill();
+    const eg = ctx.createLinearGradient(0, ey, 0, H);
+    eg.addColorStop(0, '#3f86c9'); eg.addColorStop(0.5, '#1d5a96'); eg.addColorStop(1, '#0d355e');
+    ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI*2); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI*2); ctx.clip();   // land and cloud swirls
+    for (let i = 0; i < 9; i++){
+      const x = wrap(i*263 - camX*0.01, W + 300) - 150, y = ey + 14 + (i*37 % 60);
+      ctx.fillStyle = i % 3 ? 'rgba(255,255,255,.55)' : 'rgba(96,150,84,.75)';
+      ctx.beginPath(); ctx.ellipse(x, y, 70 + (i*31 % 60), 6 + (i % 3)*3, 0, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+  // sea of clouds below you at cruising altitude
+  if ((a = fd(1600, 3100)) > 0){
+    ctx.globalAlpha = a; ctx.fillStyle = '#f4f8ff';
+    for (let i = 0; i < 14; i++){
+      const x = wrap(i*97 - camX*0.18, W + 200) - 100, y = 425 + (i*13 % 30);
+      ctx.beginPath(); ctx.ellipse(x, y, 70, 32, 0, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.fillRect(-30, 440, W + 60, H);
+    ctx.fillStyle = 'rgba(160,190,230,.35)'; ctx.fillRect(-30, 470, W + 60, H);
+    ctx.globalAlpha = 1;
+  }
+  // mountains near the ground, sinking away as you climb
+  if ((a = fd(-999, 1600)) > 0){
+    ctx.globalAlpha = a;
+    hills(0.15, 330 + clamp(f / 1600, 0, 1)*60, 40, 0.004, '#9cc4e6');
+    hills(0.35, 410 + clamp(f / 1600, 0, 1)*80, 35, 0.007, '#78a8d3');
+    ctx.globalAlpha = 1;
+  }
+  // puffy cumulus clouds, dropping below you
+  if ((a = fd(-999, 1000)) > 0){
+    ctx.globalAlpha = a; ctx.fillStyle = 'rgba(255,255,255,.88)';
+    for (let i = 0; i < 7; i++){
+      const x = wrap(i*389 - camX*0.08, W + 400) - 200, y = 50 + (i*97 % 170) + clamp(f / 1000, 0, 1)*170;
+      ctx.beginPath(); ctx.ellipse(x, y, 60, 18, 0, 0, Math.PI*2); ctx.ellipse(x + 34, y - 10, 38, 20, 0, 0, Math.PI*2);
+      ctx.ellipse(x - 30, y - 6, 30, 14, 0, 0, Math.PI*2); ctx.fill();
+    }
+  }
+  // birds
+  if ((a = fd(-999, 700)) > 0){
+    ctx.globalAlpha = a; ctx.strokeStyle = '#2b3a55'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    for (let i = 0; i < 5; i++){
+      const x = wrap(i*271 + time*35 - camX*0.12, W + 200) - 100, y = 80 + i*24 + Math.sin(time*2 + i)*6, fl = Math.sin(time*9 + i*1.7)*4;
+      ctx.beginPath(); ctx.moveTo(x - 8, y - fl); ctx.quadraticCurveTo(x - 3, y - 3, x, y); ctx.quadraticCurveTo(x + 3, y - 3, x + 8, y - fl); ctx.stroke();
+    }
+  }
+  // wispy cirrus
+  if ((a = fd(900, 2200)) > 0){
+    ctx.globalAlpha = a*0.65; ctx.strokeStyle = '#fff'; ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++){
+      const x = wrap(i*331 - camX*0.05, W + 400) - 250, y = 40 + i*34;
+      ctx.lineWidth = 2 + (i % 3)*2; ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(x + 60, y - 9, x + 150, y + 7, x + 240, y - 5); ctx.stroke();
+    }
+  }
+  // airliners with contrails
+  if ((a = fd(1900, 3100)) > 0){
+    for (let k = 0; k < 2; k++){
+      const span = W + 900, x = wrap(time*45 + k*620 - camX*0.03, span) - 300, y = 70 + k*80;
+      const cg = ctx.createLinearGradient(x - 320, 0, x - 18, 0); cg.addColorStop(0, 'rgba(255,255,255,0)'); cg.addColorStop(1, 'rgba(255,255,255,.8)');
+      ctx.globalAlpha = a; ctx.strokeStyle = cg; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x - 320, y + 1); ctx.lineTo(x - 18, y + 1); ctx.stroke();
+      ctx.fillStyle = '#e9eef6'; ctx.strokeStyle = '#5b6b8a'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(x, y, 22, 3.6, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();                                                       // fuselage
+      ctx.beginPath(); ctx.moveTo(x + 2, y); ctx.lineTo(x - 9, y + 11); ctx.lineTo(x - 4, y + 11); ctx.lineTo(x + 8, y); ctx.fill(); ctx.stroke();      // wing
+      ctx.beginPath(); ctx.moveTo(x - 16, y - 1); ctx.lineTo(x - 22, y - 10); ctx.lineTo(x - 18, y - 10); ctx.lineTo(x - 11, y - 1); ctx.fill(); ctx.stroke(); // tail
+    }
+  }
+  // weather balloons
+  if ((a = fd(2900, 4100)) > 0){
+    ctx.globalAlpha = a;
+    for (let k = 0; k < 3; k++){
+      const x = wrap(k*420 - camX*0.06, W + 300) - 150, y = 260 - wrap(time*10 + k*90, 260);
+      ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y + 18); ctx.lineTo(x, y + 44); ctx.stroke();
+      ctx.fillStyle = '#ff8a3d'; ctx.fillRect(x - 4, y + 44, 8, 7);
+      const bg = ctx.createRadialGradient(x - 6, y - 6, 2, x, y, 20); bg.addColorStop(0, '#ffffff'); bg.addColorStop(1, '#c9d6ea');
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.ellipse(x, y, 17, 20, 0, 0, Math.PI*2); ctx.fill();
+    }
+  }
+  // meteors burning up
+  if ((a = fd(3900, 5600)) > 0){
+    for (let k = 0; k < 3; k++){
+      const per = 2.4 + k*0.7, cyc = Math.floor((time + k*1.1) / per), pr = ((time + k*1.1) % per) / 0.7;
+      if (pr > 1) continue;
+      const sx = ((cyc*577 + k*311) % 1000) / 1000 * W + 100, sy = 20 + ((cyc*313 + k*97) % 140);
+      const hx = sx - pr*220, hy = sy + pr*110, mg = ctx.createLinearGradient(hx, hy, hx + 90, hy - 45);
+      mg.addColorStop(0, 'rgba(255,240,200,1)'); mg.addColorStop(1, 'rgba(255,160,80,0)');
+      ctx.globalAlpha = a * Math.sin(pr*Math.PI); ctx.strokeStyle = mg; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + 90, hy - 45); ctx.stroke();
+    }
+  }
+  // the space station passing over
+  if ((a = fd(6600, 1e9)) > 0){
+    ctx.globalAlpha = a;
+    const x = wrap(time*28 - camX*0.02, W + 300) - 150, y = 70;
+    ctx.fillStyle = '#c9d2e3'; ctx.fillRect(x - 14, y - 3, 28, 6); ctx.fillRect(x - 2, y - 14, 4, 28);
+    ctx.fillStyle = '#2f4f86'; ctx.strokeStyle = '#9fb3d9'; ctx.lineWidth = 0.8;
+    for (const ox of [-26, 14]) for (const oy of [-12, 4]){ ctx.fillRect(x + ox, y + oy, 12, 8); ctx.strokeRect(x + ox, y + oy, 12, 8); }
+  }
+  ctx.globalAlpha = 1;
 
   // coins
   for (const c of coins){
@@ -684,7 +815,7 @@ function render(){
     ctx.globalAlpha = 1;
   }
   if (unlockBanner.t > 0 && state === 'play'){
-    const a = Math.min(1, unlockBanner.t * 2, (2.8 - unlockBanner.t) * 4), y = 290;
+    const a = Math.min(1, unlockBanner.t * 2, (2.8 - unlockBanner.t) * 4), y = 345;
     ctx.globalAlpha = a; ctx.textAlign = 'center';
     ctx.save(); ctx.translate(W/2, y - 62); ctx.scale(1.4, 1.4); ctx.rotate(Math.sin(time*6) * 0.12);
     drawChar(ctx, unlockBanner.ch, 32, 40, 0, time); ctx.restore();
@@ -734,7 +865,7 @@ function start(){
 }
 function pause(){
   if (state !== 'play') return;
-  state = 'pause'; showOverlay('PAUSED', `${feet(pl.x).toLocaleString()} ft · Level ${level}`, '', 'Resume', false);
+  state = 'pause'; showOverlay('PAUSED', `${feet(pl.x).toLocaleString()} ft · Level ${level} · ${theme.name}`, '', 'Resume', false);
 }
 function gameOver(){
   state = 'over';
