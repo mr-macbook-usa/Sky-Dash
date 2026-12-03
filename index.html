@@ -62,7 +62,7 @@
     <div id="stats"></div>
     <div id="charsWrap"><h2>CHARACTER <span id="charCount" style="color:#8a90aa;font-weight:500"></span></h2><div id="chars"></div></div>
     <button id="play">Play</button>
-    <p class="hint"><kbd>Space</kbd> / <kbd>↑</kbd> / tap to jump · jump again in mid-air to double-jump · hold for higher jumps · <kbd>P</kbd> pause · <kbd>←</kbd><kbd>→</kbd> pick character</p>
+    <p class="hint"><kbd>Space</kbd> / <kbd>↑</kbd> / tap to jump · jump again in mid-air to double-jump · hold for higher jumps · dodge monsters and spiky balls, or stomp monsters from above · <kbd>P</kbd> pause · <kbd>←</kbd><kbd>→</kbd> pick character</p>
   </div>
 </div>
 
@@ -93,6 +93,9 @@ const meters = x => Math.max(0, Math.floor(x / 40));
 const diffAt = x => clamp(meters(x) / 2500, 0, 1);                      // 0 → 1 over first 2500 m
 const speedAt = x => { const m = meters(x); return 330 + 340*(1 - Math.exp(-m/1200)) + m*0.015; }; // keeps creeping up forever
 const LEVEL_FT = 1000;
+const SPACE_FT = 6000;                                                  // after the six sky themes you reach space
+const spaceAt = x => clamp((feet(x) - SPACE_FT) / 150, 0, 1);          // eases in over 150 ft
+const gravMul = s => lerp(1, 0.55, s), jumpMul = s => lerp(1, 0.85, s); // lower gravity, slightly softer jumps = floaty
 const feet = x => Math.max(0, Math.floor(x / 12)); // 12 px ≈ 1 ft
 
 const THEMES = [
@@ -103,6 +106,12 @@ const THEMES = [
   {name:'Lava Ridge',    sky:['#2b0a0a','#8a2a0e'], far:'#5c1d12', near:'#40130c', body:'#1c0907', top:'#ff6a2b', cloud:'rgba(255,140,80,.2)'},
   {name:'Frost Peaks',   sky:['#6fa7d8','#eaf6ff'], far:'#b9d6ee', near:'#93bde0', body:'#4a6c8f', top:'#f2fbff', cloud:'rgba(255,255,255,.9)'},
 ];
+const SPACE_THEMES = [
+  {name:'Low Orbit', space:true, sky:['#04050d','#1b2a5a'], far:'#2a3050', near:'#1d2140', body:'#3b3f55', top:'#b9c0d9', planet:['#4fb7f5','#7bd389'], ring:false},
+  {name:'Nebula',    space:true, sky:['#0d0320','#4a1a5e'], far:'#3a2150', near:'#2a173d', body:'#2e2340', top:'#c38cff', planet:['#ff8fb1','#ffd08a'], ring:true},
+  {name:'Moon Base', space:true, sky:['#000000','#1c1c2a'], far:'#3a3a46', near:'#2a2a35', body:'#55555f', top:'#d9d9e3', planet:['#ffb26b','#ff6a2b'], ring:true},
+];
+const themeFor = lvl => lvl <= THEMES.length ? THEMES[lvl - 1] : SPACE_THEMES[(lvl - THEMES.length - 1) % SPACE_THEMES.length];
 
 // ---------- characters (unlock by furthest distance ever reached) ----------
 const CHARS = [
@@ -123,7 +132,7 @@ function saveProgress(){ try { localStorage.setItem('skydash_maxft', maxFt); loc
 // ---------- state ----------
 let state = 'menu';         // menu | play | pause | dead | over
 let plats, coins, parts, trail, pl, camX, time, coinCount, level, shake, banner, deadT, theme;
-let unlockBanner = {t:0};
+let unlockBanner = {t:0}, stomps = 0, floats = [];
 let best = 0;
 try { best = +localStorage.getItem('skydash_best_ft') || 0; } catch(e) {}
 
@@ -135,12 +144,12 @@ function reset(){
   plats = [mkPlat(-400, 400, 1400, 'normal')];
   coins = []; parts = []; trail = []; newUnlocks = [];
   pl = {x:0, y:360, w:32, h:40, vy:0, prevY:360, ground:plats[0], jumps:0, coyote:0, buffer:0, held:false, sx:1, sy:1, spin:0};
-  camX = pl.x - W*0.28; time = 0; coinCount = 0; level = 1; shake = 0; banner = {t:0, text:''}; unlockBanner = {t:0};
+  camX = pl.x - W*0.28; time = 0; coinCount = 0; stomps = 0; floats = []; level = 1; shake = 0; banner = {t:0, text:''}; unlockBanner = {t:0};
   theme = THEMES[0];
   while (lastEnd() < camX + W + 800) genNext();
 }
 function mkPlat(x, y, w, type){
-  return {x, y, baseY:y, prevY:y, w, type, spikes:[], saws:[], amp:0, spd:0, ph:0, crumble:-1, gone:false, fallV:0};
+  return {x, y, baseY:y, prevY:y, w, type, spikes:[], saws:[], mons:[], balls:[], amp:0, spd:0, ph:0, crumble:-1, gone:false, fallV:0};
 }
 const lastEnd = () => { const l = plats[plats.length-1]; return l.x + l.w; };
 
@@ -148,7 +157,8 @@ const lastEnd = () => { const l = plats[plats.length-1]; return l.x + l.w; };
 function genNext(){
   const last = plats[plats.length-1];
   const sx = last.x + last.w, d = diffAt(sx), sp = speedAt(sx);
-  const air = 2 * (-JUMP) / GRAV;                 // time for a single jump to land at the same height
+  const sz = spaceAt(sx);
+  const air = 2 * (-JUMP*jumpMul(sz)) / (GRAV*gravMul(sz)); // time for a single jump to land at the same height
   const reach = sp * air * 0.8;                   // safe single-jump horizontal reach
   let gap = rand(60 + 50*d, 90 + (reach - 90) * (0.4 + 0.6*d));
   let ny = clamp(last.baseY + rand(-1,1) * (30 + 90*d), 240, 470);
@@ -183,7 +193,29 @@ function genNext(){
       if (!p.spikes.some(s => Math.abs((s.x + s.w/2) - sxp) < 170))
         p.saws.push({x:sxp, h:rand(85,110), amp:rand(25,45), spd:rand(2,3.2 + 1.5*d), ph:rand(0, Math.PI*2)});
     }
+    // monsters + spiky balls, each spaced far enough apart to land and jump again
+    const pad = Math.max(200, sp*0.55);
+    const free = (x, r = 0) => x - r > 110 && x + r < p.w - 110 &&
+      !p.spikes.some(s => x + r > s.x - pad && x - r < s.x + s.w + pad) &&
+      !p.saws.some(s => Math.abs(s.x - x) < pad + r) &&
+      !p.mons.some(m => Math.abs(m.x - x) < pad + r + (m.range || 0)) &&
+      !p.balls.some(b => Math.abs(b.x - x) < pad + r + b.roll);
+    const tryPlace = (r, make) => { for (let k = 0; k < 4; k++){ const x = rand(110 + r, p.w - 110 - r); if (free(x, r)){ make(x); return; } } };
+    if (d > 0.04 && p.w > 300 && Math.random() < 0.2 + 0.3*d){             // walking monster: jump over it or stomp it
+      const range = rand(30, 70);
+      tryPlace(range, x => p.mons.push({kind:'blob', x, range, off:rand(-range, range), dir:Math.random() < .5 ? -1 : 1, spd:rand(40, 70 + 60*d)}));
+    }
+    if (d > 0.07 && p.w > 260 && Math.random() < 0.18 + 0.35*d){           // bat hovering at jump height: run under it, don't jump into it
+      tryPlace(0, x => p.mons.push({kind:'bat', x, h:rand(88, 112), amp:rand(8, 16), spd:rand(2.5, 4), ph:rand(0, Math.PI*2)}));
+    }
+    if (d > 0.02 && p.w > 240 && Math.random() < 0.22 + 0.3*d){            // little spiky ball, rolls back and forth later on
+      const roll = d > 0.35 ? rand(30, 60) : 0;
+      tryPlace(roll, x => p.balls.push({x, roll, spd:rand(1.5, 2.5), ph:rand(0, Math.PI*2)}));
+    }
   }
+  // high bat over a gap: only a careless double-jump hits it
+  if (d > 0.3 && gap > 150 && Math.random() < 0.15 + 0.2*d)
+    p.mons.push({kind:'bat', x:-gap/2, h:p.baseY - Math.min(last.baseY, p.baseY) + rand(240, 265) + 80*sz, amp:rand(14, 24), spd:rand(2, 3.5), ph:rand(0, Math.PI*2)});
   plats.push(p);
 
   // coins
@@ -216,6 +248,7 @@ const sfx = {
   djump: () => tone('square', 620, 1100, 0.14, 0.07),
   coin:  () => { tone('sine', 988, 988, 0.06, 0.1); tone('sine', 1319, 1319, 0.12, 0.1, 0.06); },
   die:   () => tone('sawtooth', 320, 50, 0.55, 0.12),
+  stomp: () => { tone('square', 220, 90, 0.12, 0.1); tone('square', 660, 990, 0.1, 0.06, 0.05); },
   level: () => [523, 659, 784, 1047].forEach((f,i) => tone('triangle', f, f, 0.14, 0.1, i*0.08)),
   unlock:() => [784, 988, 1175, 1568, 1976].forEach((f,i) => tone('sine', f, f, 0.18, 0.09, 0.35 + i*0.07)),
 };
@@ -232,6 +265,7 @@ function burst(x, y, n, color, spread=220, up=120, life=0.6, size=4){
 function update(dt){
   time += dt;
   const sp = speedAt(pl.x);
+  const sz = spaceAt(pl.x), gm = gravMul(sz), jm = jumpMul(sz);
 
   // platforms
   for (const p of plats){
@@ -263,11 +297,11 @@ function update(dt){
   pl.buffer -= dt; pl.coyote -= dt;
   if (pl.buffer > 0){
     if (pl.ground || pl.coyote > 0){
-      pl.vy = JUMP; pl.jumps = 1; pl.ground = null; pl.coyote = 0; pl.buffer = 0;
+      pl.vy = JUMP*jm; pl.jumps = 1; pl.ground = null; pl.coyote = 0; pl.buffer = 0;
       pl.sx = 0.7; pl.sy = 1.35; sfx.jump();
       burst(pl.x + pl.w/2, pl.y + pl.h, 6, 'rgba(255,255,255,.8)', 90, 20, 0.35, 3);
     } else if (pl.jumps < 2){
-      pl.vy = DJUMP; pl.jumps = 2; pl.buffer = 0; pl.spin = 1;
+      pl.vy = DJUMP*jm; pl.jumps = 2; pl.buffer = 0; pl.spin = 1;
       pl.sx = 0.75; pl.sy = 1.3; sfx.djump();
       burst(pl.x + pl.w/2, pl.y + pl.h, 10, '#ffe27a', 160, -40, 0.4, 3);
     }
@@ -281,7 +315,7 @@ function update(dt){
     } else { pl.y = g.y - pl.h; pl.vy = 0; }
   }
   if (!pl.ground){
-    pl.vy = Math.min(MAXFALL, pl.vy + GRAV*dt);
+    pl.vy = Math.min(MAXFALL*lerp(1, 0.7, sz), pl.vy + GRAV*gm*dt);
     pl.y += pl.vy*dt;
     for (const p of plats){
       if (p.gone) continue;
@@ -301,8 +335,15 @@ function update(dt){
 
   trail.push({x:pl.x, y:pl.y}); if (trail.length > 8) trail.shift();
 
+  // monsters move
+  for (const p of plats) for (const m of p.mons){
+    if (m.dead){ m.dvy += 1800*dt; m.dy += m.dvy*dt; m.rot += 10*dt; continue; }
+    if (m.kind === 'blob'){ m.off += m.dir*m.spd*dt; if (Math.abs(m.off) > m.range){ m.off = clamp(m.off, -m.range, m.range); m.dir *= -1; } }
+  }
+
   // hazards
   const bx = pl.x + 4, by = pl.y + 4, bw = pl.w - 8, bh = pl.h - 6;
+  const hitCircle = (cx, cy, r) => { const nx = clamp(cx, bx, bx + bw), ny = clamp(cy, by, by + bh); return (nx - cx)**2 + (ny - cy)**2 < r*r; };
   for (const p of plats){
     if (p.x > pl.x + 400 || p.x + p.w < pl.x - 400) continue;
     for (const s of p.spikes){
@@ -313,6 +354,23 @@ function update(dt){
       const cx = p.x + s.x, cy = p.y - s.h + Math.sin(time*s.spd + s.ph) * s.amp;
       const nx = clamp(cx, bx, bx + bw), ny = clamp(cy, by, by + bh);
       if ((nx - cx)**2 + (ny - cy)**2 < 17*17) return die('Sawed!');
+    }
+    for (const b of p.balls){
+      const {cx, cy} = ballPos(p, b);
+      if (hitCircle(cx, cy, 15)) return die('Spiked!');
+    }
+    for (const m of p.mons){
+      if (m.dead) continue;
+      const {cx, cy} = monPos(p, m), r = m.kind === 'bat' ? 14 : 15;
+      if (!hitCircle(cx, cy, r)) continue;
+      if (pl.vy > 0 && pl.prevY + pl.h <= cy - r*0.3 + 6){                // landed on top: stomp!
+        m.dead = true; m.dvy = -300; m.dy = 0; m.rot = 0; stomps++;
+        pl.vy = (pl.held ? -760 : -560)*jm; pl.jumps = 1; pl.spin = 0; pl.sx = 1.3; pl.sy = 0.72;
+        sfx.stomp(); shake = 4; burst(cx, cy, 14, m.kind === 'bat' ? '#8e6bd6' : '#ff6b6b', 180, 80, 0.5, 4);
+        floats.push({x:cx, y:cy - 20, t:0.8, text:'+25'});
+        continue;
+      }
+      return die(m.kind === 'bat' ? 'Bat attack!' : 'Chomped!');
     }
   }
   if (pl.y > H + 80) return die('Fell!');
@@ -333,9 +391,12 @@ function update(dt){
   // level-ups
   const ft = feet(pl.x), nl = Math.floor(ft / LEVEL_FT) + 1;
   if (nl > level){
-    level = nl; theme = THEMES[(level - 1) % THEMES.length];
-    banner = {t:2.2, text:`LEVEL ${level}`, sub: theme.name + ' · faster!'};
-    sfx.level();
+    const wasSpace = theme.space;
+    level = nl; theme = themeFor(level);
+    banner = theme.space && !wasSpace
+      ? {t:3, max:3, text:'🚀 SPACE!', sub:'Low gravity · jumps float further'}
+      : {t:2.2, text:`LEVEL ${level}`, sub: theme.name + ' · faster!'};
+    sfx.level(); if (theme.space && !wasSpace) sfx.unlock();
   }
   if (banner.t > 0) banner.t -= dt;
 
@@ -351,17 +412,24 @@ function update(dt){
   if (unlockBanner.t > 0) unlockBanner.t -= dt;
 
   hud.dist.textContent = ft.toLocaleString() + ' ft';
-  hud.lvl.textContent = 'Level ' + level;
+  hud.lvl.textContent = 'Level ' + level + (sz > 0 ? ' · 🚀 low gravity' : '');
   hud.coins.textContent = coinCount;
 }
 
 function stepParticles(dt){
   for (const p of parts){ p.life -= dt; p.vy += 900*dt; p.x += p.vx*dt; p.y += p.vy*dt; }
   parts = parts.filter(p => p.life > 0);
+  for (const f of floats){ f.t -= dt; f.y -= 50*dt; }
+  floats = floats.filter(f => f.t > 0);
   if (shake > 0) shake = Math.max(0, shake - dt*30);
 }
 
-function score(){ return feet(pl.x) + coinCount * 15; }
+function score(){ return feet(pl.x) + coinCount * 15 + stomps * 25; }
+function ballPos(p, b){ return {cx: p.x + b.x + (b.roll ? Math.sin(time*b.spd + b.ph) * b.roll : 0), cy: p.y - 15}; }
+function monPos(p, m){
+  if (m.kind === 'bat') return {cx: p.x + m.x, cy: p.y - m.h + Math.sin(time*m.spd + m.ph) * m.amp + (m.dy || 0)};
+  return {cx: p.x + m.x + m.off, cy: p.y - 14 + (m.dy || 0)};
+}
 
 function die(reason){
   state = 'dead'; deadT = 0.9; shake = 14; sfx.die();
@@ -437,6 +505,49 @@ function drawChar(c, ch, w, h, vy, t){
   c.fillStyle = ink; c.beginPath(); c.arc(6, -1 + eyeDrop, 2.5, 0, Math.PI*2); c.arc(13, -1 + eyeDrop, 2.2, 0, Math.PI*2); c.fill();
 }
 
+// little spiky ball
+function drawBall(x, y, rot){
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.fillStyle = '#e8ebf3'; ctx.strokeStyle = '#1d2340'; ctx.lineWidth = 1.5; ctx.beginPath();
+  for (let i = 0; i < 20; i++){ const a = i/20*Math.PI*2, r = i % 2 ? 11 : 18; ctx.lineTo(Math.cos(a)*r, Math.sin(a)*r); }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#4b3f72'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(-3, -3, 3, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+// walking monster ("grumble")
+function drawBlob(x, y, m){
+  ctx.save(); ctx.translate(x, y); if (m.dead) ctx.rotate(m.rot);
+  const step = Math.sin(time*14 + m.x), face = m.dir || 1, ink = '#1d2340';
+  ctx.fillStyle = ink;                                        // feet
+  ctx.fillRect(-11, 10 + Math.max(0, step)*2, 8, 4); ctx.fillRect(3, 10 + Math.max(0, -step)*2, 8, 4);
+  ctx.scale(1 + step*0.04, 1 - step*0.04);
+  ctx.fillStyle = '#ff6b6b'; ctx.strokeStyle = ink; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(-17, 12); ctx.quadraticCurveTo(-18, -16, 0, -16); ctx.quadraticCurveTo(18, -16, 17, 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.lineWidth = 1.5;                // horns
+  for (const sx of [-1, 1]){ ctx.beginPath(); ctx.moveTo(sx*8, -14); ctx.lineTo(sx*13, -25); ctx.lineTo(sx*14, -12); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(face*3 - 5, -3, 4.5, 5, 0, 0, Math.PI*2); ctx.ellipse(face*3 + 5, -3, 4.5, 5, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(face*5 - 5, -2, 2.2, 0, Math.PI*2); ctx.arc(face*5 + 5, -2, 2.2, 0, Math.PI*2); ctx.fill();
+  ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(face*3 - 10, -10); ctx.lineTo(face*3 - 2, -7); ctx.moveTo(face*3 + 10, -10); ctx.lineTo(face*3 + 2, -7); ctx.stroke(); // angry brows
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(face*3 - 6, 5); ctx.lineTo(face*3 - 3, 9); ctx.lineTo(face*3, 5); ctx.lineTo(face*3 + 3, 9); ctx.lineTo(face*3 + 6, 5); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+// flying monster
+function drawBat(x, y, m){
+  ctx.save(); ctx.translate(x, y); if (m.dead) ctx.rotate(m.rot);
+  const flap = Math.sin(time*18 + m.ph), ink = '#1d2340';
+  ctx.fillStyle = '#5b3f9e'; ctx.strokeStyle = ink; ctx.lineWidth = 2;
+  for (const sx of [-1, 1]){
+    ctx.beginPath(); ctx.moveTo(sx*10, -2); ctx.lineTo(sx*30, -10 - flap*12); ctx.lineTo(sx*24, 2 - flap*4); ctx.lineTo(sx*18, -1 - flap*6); ctx.lineTo(sx*12, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.fillStyle = '#8e6bd6'; ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-9, -10); ctx.lineTo(-7, -20); ctx.lineTo(-2, -13); ctx.moveTo(9, -10); ctx.lineTo(7, -20); ctx.lineTo(2, -13); ctx.fill(); ctx.stroke(); // ears
+  ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.ellipse(-5, -2, 4, 3.5, 0.3, 0, Math.PI*2); ctx.ellipse(5, -2, 4, 3.5, -0.3, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(-5, -1.5, 1.7, 0, Math.PI*2); ctx.arc(5, -1.5, 1.7, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-4, 5); ctx.lineTo(-2.5, 10); ctx.lineTo(-1, 5); ctx.moveTo(1, 5); ctx.lineTo(2.5, 10); ctx.lineTo(4, 5); ctx.fill();
+  ctx.restore();
+}
+
 function render(){
   ctx.setTransform(dpr*scale, 0, 0, dpr*scale, 0, 0);
   ctx.translate(0, viewTop);
@@ -447,12 +558,35 @@ function render(){
   g.addColorStop(0, theme.sky[0]); g.addColorStop(1, theme.sky[1]);
   ctx.fillStyle = g; ctx.fillRect(-30, -viewTop - 30, W + 60, H + viewTop + 60);
 
+  if (theme.space){
+    // stars (three parallax depths, twinkling)
+    const sh = H + viewTop;
+    for (let i = 0; i < 110; i++){
+      const depth = 0.02 + (i % 3)*0.02, span = W + 40;
+      const x = (((i*733) % 997) / 997 * span - camX*depth) % span; const sx = (x + span) % span - 20;
+      const y = ((i*389) % 1000) / 1000 * sh * 0.85 - viewTop;
+      ctx.globalAlpha = 0.45 + 0.55*Math.abs(Math.sin(time*1.5 + i));
+      ctx.fillStyle = i % 7 ? '#fff' : '#ffe9a8'; ctx.fillRect(sx, y, 1.5 + (i % 3)*0.7, 1.5 + (i % 3)*0.7);
+    }
+    ctx.globalAlpha = 1;
+    // planet
+    const px = W*0.78 - (camX*0.004 % 60), py = 110 - viewTop*0.5, pr = 58;
+    const pg = ctx.createRadialGradient(px - 20, py - 20, 8, px, py, pr);
+    pg.addColorStop(0, theme.planet[1]); pg.addColorStop(1, theme.planet[0]);
+    if (theme.ring){ ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(px, py, pr*1.7, pr*0.35, -0.3, Math.PI, Math.PI*2); ctx.stroke(); }
+    ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI*2); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI*2); ctx.clip();
+    ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.rect(px - pr, py - pr, pr*2, pr*2); ctx.arc(px - 16, py - 14, pr, 0, Math.PI*2); ctx.fill('evenodd');
+    ctx.restore();
+    if (theme.ring){ ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(px, py, pr*1.7, pr*0.35, -0.3, 0, Math.PI); ctx.stroke(); }
+  } else {
   // clouds
   ctx.fillStyle = theme.cloud;
   for (let i = 0; i < 7; i++){
     const span = W + 400, x = ((i*389 - camX*0.08) % span + span) % span - 200, y = 50 + (i*97 % 170);
     ctx.beginPath(); ctx.ellipse(x, y, 60, 18, 0, 0, Math.PI*2); ctx.ellipse(x + 34, y - 10, 38, 20, 0, 0, Math.PI*2);
     ctx.ellipse(x - 30, y - 6, 30, 14, 0, 0, Math.PI*2); ctx.fill();
+  }
   }
 
   hills(0.15, 330, 40, 0.004, theme.far);
@@ -468,7 +602,7 @@ function render(){
 
   // platforms
   for (const p of plats){
-    const x = p.x - camX; if (x > W + 20 || x + p.w < -20) continue;
+    const x = p.x - camX; if (x - 300 > W + 20 || x + p.w < -20) continue;
     if (p.type === 'normal'){
       ctx.fillStyle = theme.body; ctx.fillRect(x, p.y, p.w, H + 20 - p.y);
       ctx.fillStyle = 'rgba(0,0,0,.12)';
@@ -508,7 +642,14 @@ function render(){
       ctx.fillStyle = '#e0457b'; ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI*2); ctx.fill();
       ctx.restore();
     }
+    for (const b of p.balls){ const {cx, cy} = ballPos(p, b); drawBall(cx - camX, cy, b.roll ? time*b.spd*1.2 : time*0.6); }
+    for (const m of p.mons){ const {cx, cy} = monPos(p, m); m.kind === 'bat' ? drawBat(cx - camX, cy, m) : drawBlob(cx - camX, cy, m); }
   }
+
+  // stomp score pop-ups
+  ctx.textAlign = 'center'; ctx.font = '700 22px Fredoka, sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = '#1d2340'; ctx.fillStyle = '#ffd23f';
+  for (const f of floats){ ctx.globalAlpha = Math.min(1, f.t*2); ctx.strokeText(f.text, f.x - camX, f.y); ctx.fillText(f.text, f.x - camX, f.y); }
+  ctx.globalAlpha = 1;
 
   // player
   if (state !== 'dead' && state !== 'over'){
@@ -534,7 +675,7 @@ function render(){
 
   // level banner
   if (banner.t > 0 && state === 'play'){
-    const a = Math.min(1, banner.t * 2, (2.2 - banner.t) * 4);
+    const a = Math.min(1, banner.t * 2, ((banner.max || 2.2) - banner.t) * 4);
     ctx.globalAlpha = a; ctx.textAlign = 'center';
     ctx.font = '700 54px Fredoka, sans-serif'; ctx.lineWidth = 8; ctx.strokeStyle = '#1d2340'; ctx.fillStyle = '#fff';
     ctx.strokeText(banner.text, W/2, 170); ctx.fillText(banner.text, W/2, 170);
@@ -601,6 +742,7 @@ function gameOver(){
   showOverlay(pl.deathReason.toUpperCase(), pl.newBest ? 'New best score! 🎉' : 'Give it another go.',
     `<div class="row"><span>Distance</span><span>${ft.toLocaleString()} ft</span></div>
      <div class="row"><span>Coins</span><span>${coinCount} × 15</span></div>
+     <div class="row"><span>Monsters stomped</span><span>${stomps} × 25</span></div>
      <div class="row"><span>Level reached</span><span>${level}</span></div>
      <div class="row"><span>Score</span><span class="${pl.newBest ? 'new' : ''}">${score()}</span></div>
      <div class="row"><span>Best</span><span>${best}</span></div>` +
@@ -608,7 +750,7 @@ function gameOver(){
 }
 
 function press(){ ensureAudio(); if (state === 'play'){ pl.buffer = 0.12; pl.held = true; } }
-function release(){ if (state === 'play' && pl.held){ pl.held = false; if (pl.vy < CUT) pl.vy = CUT; } }
+function release(){ if (state === 'play' && pl.held){ pl.held = false; { const c = CUT*jumpMul(spaceAt(pl.x)); if (pl.vy < c) pl.vy = c; } } }
 
 addEventListener('keydown', e => {
   const jumpKey = e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW';

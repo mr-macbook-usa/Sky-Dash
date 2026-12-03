@@ -18,8 +18,11 @@ Open `index.html` in any modern browser — no build step or server needed.
 
 - Procedurally generated platforms that get faster and harder with distance
 - Moving platforms, crumbling platforms, spikes and spinning saws
+- Monsters: red horned walkers patrol platforms and purple bats hover at jump height. Dodge them, or land on top to stomp them for +25 points
+- Little spiky balls sit on platforms (and roll back and forth later on)
+- **Space!** Past 6,000 ft you leave the sky for space: stars, planets and low gravity, so jumps float further
 - Coins (worth 15 points each) and a saved best score
-- New level and colour theme every 1,000 ft
+- New level and colour theme every 1,000 ft (six sky themes, then space themes)
 - Unlockable characters, earned by the furthest distance you've ever reached:
 
   | Character | Unlocks at |
