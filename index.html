@@ -63,7 +63,7 @@
     <div id="stats"></div>
     <div id="charsWrap"><h2>CHARACTER <span id="charCount" style="color:#8a90aa;font-weight:500"></span></h2><div id="chars"></div></div>
     <button id="play">Play</button>
-    <p class="hint"><kbd>Space</kbd> / <kbd>↑</kbd> / tap to jump · jump again in mid-air to double-jump · hold for higher jumps · dodge monsters and spiky balls, or stomp monsters from above · <kbd>P</kbd> pause · <kbd>←</kbd><kbd>→</kbd> pick character</p>
+    <p class="hint"><kbd>Space</kbd> / <kbd>↑</kbd> / tap to jump · jump again in mid-air to double-jump · hold for higher jumps · dodge monsters and spiky balls, or stomp monsters from above · grab glowing power-ups (there's an ULTRA RARE jetpack!) · <kbd>P</kbd> pause · <kbd>←</kbd><kbd>→</kbd> pick character</p>
   </div>
 </div>
 
@@ -148,6 +148,16 @@ function saveProgress(){ try { localStorage.setItem('skydash_maxft', maxFt); loc
 let state = 'menu';         // menu | play | pause | dead | over
 let plats, coins, parts, trail, pl, camX, time, coinCount, level, shake, banner, deadT, theme;
 let unlockBanner = {t:0}, stomps = 0, floats = [];
+// ---------- power-ups ----------
+const POWERS = {
+  magnet:{name:'Coin Magnet', rarity:'COMMON',     color:'#c3cbe0', time:9,  sub:'Pulls nearby coins to you'},
+  shield:{name:'Shield',      rarity:'RARE',       color:'#3fa9ff', time:15, sub:'Blocks one hit, or saves you from a fall'},
+  star:  {name:'Super Star',  rarity:'EPIC',       color:'#b45cff', time:6,  sub:'Invincible · smash through monsters'},
+  jet:   {name:'JETPACK',     rarity:'ULTRA RARE', color:'rainbow', time:7,  sub:'Hold jump to fly · invincible · coin magnet'},
+};
+const rollPower = () => { const r = Math.random(); return r < 0.03 ? 'jet' : r < 0.15 ? 'star' : r < 0.45 ? 'shield' : 'magnet'; };
+let items = [], pw = {magnet:0, shield:0, star:0, jet:0}, pwBanner = {t:0}, flash = 0, pwCount = 0;
+const rainbow = (o = 0) => `hsl(${(time*240 + o) % 360},95%,62%)`;
 let best = 0;
 try { best = +localStorage.getItem('skydash_best_ft') || 0; } catch(e) {}
 
@@ -158,8 +168,8 @@ hud.best.textContent = best;
 function reset(){
   plats = [mkPlat(-400, 400, 1400, 'normal')];
   coins = []; parts = []; trail = []; newUnlocks = [];
-  pl = {x:0, y:360, w:32, h:40, vy:0, prevY:360, ground:plats[0], jumps:0, coyote:0, buffer:0, held:false, sx:1, sy:1, spin:0};
-  camX = pl.x - W*0.28; time = 0; coinCount = 0; stomps = 0; floats = []; level = 1; shake = 0; banner = {t:0, text:''}; unlockBanner = {t:0};
+  pl = {x:0, y:360, w:32, h:40, vy:0, prevY:360, ground:plats[0], jumps:0, inv:0, coyote:0, buffer:0, held:false, sx:1, sy:1, spin:0};
+  camX = pl.x - W*0.28; time = 0; coinCount = 0; stomps = 0; floats = []; items = []; pw = {magnet:0, shield:0, star:0, jet:0}; pwBanner = {t:0}; flash = 0; pwCount = 0; level = 1; shake = 0; banner = {t:0, text:''}; unlockBanner = {t:0};
   theme = LAYERS[0];
   while (lastEnd() < camX + W + 800) genNext();
 }
@@ -227,6 +237,8 @@ function genNext(){
       const roll = d > 0.35 ? rand(30, 60) : 0;
       tryPlace(roll, x => p.balls.push({x, roll, spd:rand(1.5, 2.5), ph:rand(0, Math.PI*2)}));
     }
+    if (sx > 1500 && p.w > 240 && Math.random() < 0.09)                    // power-up, floating a small hop above the ground
+      tryPlace(0, x => items.push({x: p.x + x, y: p.baseY - 78, kind: rollPower(), got:false}));
   }
   // high bat over a gap: only a careless double-jump hits it
   if (d > 0.3 && gap > 150 && Math.random() < 0.15 + 0.2*d)
@@ -263,6 +275,10 @@ const sfx = {
   djump: () => tone('square', 620, 1100, 0.14, 0.07),
   coin:  () => { tone('sine', 988, 988, 0.06, 0.1); tone('sine', 1319, 1319, 0.12, 0.1, 0.06); },
   die:   () => tone('sawtooth', 320, 50, 0.55, 0.12),
+  power: k => { const seq = {magnet:[660, 880], shield:[523, 784, 1047], star:[523, 659, 784, 1047, 1319], jet:[392, 523, 659, 784, 1047, 1319, 1568, 2093]}[k];
+                seq.forEach((f, i) => tone(k === 'jet' ? 'square' : 'triangle', f, f, 0.16, k === 'jet' ? 0.07 : 0.1, i*0.07));
+                if (k === 'jet') tone('sawtooth', 120, 900, 0.8, 0.05, 0.1); },
+  shieldPop: () => { tone('square', 900, 200, 0.25, 0.08); tone('sine', 300, 80, 0.3, 0.1); },
   stomp: () => { tone('square', 220, 90, 0.12, 0.1); tone('square', 660, 990, 0.1, 0.06, 0.05); },
   level: () => [523, 659, 784, 1047].forEach((f,i) => tone('triangle', f, f, 0.14, 0.1, i*0.08)),
   unlock:() => [784, 988, 1175, 1568, 1976].forEach((f,i) => tone('sine', f, f, 0.18, 0.09, 0.35 + i*0.07)),
@@ -281,6 +297,15 @@ function update(dt){
   time += dt;
   const sp = speedAt(pl.x);
   const sz = spaceAt(pl.x), gm = gravMul(sz), jm = jumpMul(sz);
+  pl.inv = Math.max(0, pl.inv - dt); flash = Math.max(0, flash - dt*2.5); if (pwBanner.t > 0) pwBanner.t -= dt;
+  for (const k in pw) if (pw[k] > 0){
+    pw[k] -= dt;
+    if (pw[k] <= 0 && k === 'jet'){                   // jetpack runs dry: you get a shield so the landing is safe
+      pw.shield = Math.max(pw.shield, 8); pl.inv = 0.8; pl.jumps = 1;
+      floats.push({x: pl.x + pl.w/2, y: pl.y - 10, t:1.2, text:'Fuel empty · shield on!'});
+    }
+  }
+  const jet = pw.jet > 0, invincible = jet || pw.star > 0;
 
   // platforms
   for (const p of plats){
@@ -302,7 +327,7 @@ function update(dt){
 
   // run forward, blocked by pillar walls
   const prevRight = pl.x + pl.w;
-  pl.x += sp*dt;
+  pl.x += sp*(jet ? 1.35 : pw.star > 0 ? 1.15 : 1)*dt;
   for (const p of plats){
     if (p.type !== 'normal') continue;
     if (prevRight <= p.x + 1 && pl.x + pl.w > p.x && pl.y + pl.h > p.y + 8) pl.x = p.x - pl.w;
@@ -330,8 +355,16 @@ function update(dt){
     } else { pl.y = g.y - pl.h; pl.vy = 0; }
   }
   if (!pl.ground){
+    if (jet && pl.held){
+      pl.vy = Math.max(-560, pl.vy - 3600*dt);
+      if (Math.random() < 0.8) parts.push({x: pl.x - 4, y: pl.y + pl.h - 6, vx: rand(-80, 20), vy: rand(150, 320), life:0.3, max:0.3, color: Math.random() < .5 ? '#ffb347' : '#ff5e3a', size: rand(3, 6)});
+    }
     pl.vy = Math.min(MAXFALL*lerp(1, 0.7, sz), pl.vy + GRAV*gm*dt);
     pl.y += pl.vy*dt;
+    if (jet){                                         // keep the jetpack on screen: ceiling, and it never lets you fall out
+      if (pl.y < 70){ pl.y = 70; pl.vy = Math.max(pl.vy, 0); }
+      if (pl.y + pl.h > H - 40 && pl.vy > 0) pl.vy = -520;
+    }
     for (const p of plats){
       if (p.gone) continue;
       if (pl.x + pl.w > p.x + 2 && pl.x < p.x + p.w - 2 && pl.vy >= 0 &&
@@ -363,16 +396,16 @@ function update(dt){
     if (p.x > pl.x + 400 || p.x + p.w < pl.x - 400) continue;
     for (const s of p.spikes){
       const sx = p.x + s.x + 5, sy = p.y - 18, sw = s.w - 10;
-      if (bx < sx + sw && bx + bw > sx && by < p.y && by + bh > sy) return die('Spiked!');
+      if (bx < sx + sw && bx + bw > sx && by < p.y && by + bh > sy) { if (!invincible && hurt('Spiked!')) return; }
     }
     for (const s of p.saws){
       const cx = p.x + s.x, cy = p.y - s.h + Math.sin(time*s.spd + s.ph) * s.amp;
       const nx = clamp(cx, bx, bx + bw), ny = clamp(cy, by, by + bh);
-      if ((nx - cx)**2 + (ny - cy)**2 < 17*17) return die('Sawed!');
+      if ((nx - cx)**2 + (ny - cy)**2 < 17*17) { if (!invincible && hurt('Sawed!')) return; }
     }
     for (const b of p.balls){
       const {cx, cy} = ballPos(p, b);
-      if (hitCircle(cx, cy, 15)) return die('Spiked!');
+      if (hitCircle(cx, cy, 15)) { if (!invincible && hurt('Spiked!')) return; }
     }
     for (const m of p.mons){
       if (m.dead) continue;
@@ -385,10 +418,41 @@ function update(dt){
         floats.push({x:cx, y:cy - 20, t:0.8, text:'+25'});
         continue;
       }
-      return die(m.kind === 'bat' ? 'Bat attack!' : 'Chomped!');
+      if (invincible){                                // star / jetpack: smash straight through
+        m.dead = true; m.dvy = -500; m.dy = 0; m.rot = 0; stomps++;
+        sfx.stomp(); burst(cx, cy, 14, m.kind === 'bat' ? '#8e6bd6' : '#ff6b6b', 200, 80, 0.5, 4);
+        floats.push({x:cx, y:cy - 20, t:0.8, text:'+25'});
+        continue;
+      }
+      if (hurt(m.kind === 'bat' ? 'Bat attack!' : 'Chomped!')) return;
     }
   }
-  if (pl.y > H + 80) return die('Fell!');
+  if (pl.y > H + 80){
+    if (pw.shield > 0){                               // shield bounces you back up out of the pit
+      pw.shield = 0; pl.inv = 1.2; pl.y = H + 20; pl.vy = -1400*Math.sqrt(gm); pl.jumps = 1; pl.ground = null;
+      sfx.shieldPop(); shake = 6; burst(pl.x + pl.w/2, H, 20, '#3fa9ff', 220, 200, 0.6, 4);
+      floats.push({x: pl.x + pl.w/2, y: H - 60, t:1, text:'Saved!'});
+    } else return die('Fell!');
+  }
+
+  // coin magnet (the jetpack has one built in)
+  if (pw.magnet > 0 || jet){
+    const cx = pl.x + pl.w/2, cy = pl.y + pl.h/2;
+    for (const c of coins){
+      const dx = cx - c.x, dy = cy - c.y, dist = Math.hypot(dx, dy);
+      if (dist < 260 && dist > 1){ const v = Math.min(dist, 900*dt); c.x += dx/dist*v; c.y += dy/dist*v; }
+    }
+  }
+  // power-up pickups
+  for (const it of items){
+    if (it.got || Math.abs(it.x - (pl.x + pl.w/2)) > 30 || Math.abs(it.y - (pl.y + pl.h/2)) > 34) continue;
+    it.got = true; pwCount++;
+    const P = POWERS[it.kind]; pw[it.kind] = P.time; sfx.power(it.kind);
+    pwBanner = {t: it.kind === 'jet' ? 3 : 2, max: it.kind === 'jet' ? 3 : 2, kind: it.kind};
+    if (it.kind === 'jet'){ flash = 1; shake = 8; for (let i = 0; i < 40; i++) burst(it.x, it.y, 1, `hsl(${i*9},95%,62%)`, 320, 160, 1, 5); }
+    else burst(it.x, it.y, 16, P.color, 200, 80, 0.6, 4);
+  }
+  items = items.filter(it => !it.got && it.x > camX - 100);
 
   // coins
   for (const c of coins){
@@ -440,6 +504,15 @@ function stepParticles(dt){
   if (shake > 0) shake = Math.max(0, shake - dt*30);
 }
 
+function hurt(reason){                                // returns true if this hit ended the run
+  if (pl.inv > 0) return false;
+  if (pw.shield > 0){
+    pw.shield = 0; pl.inv = 1.0; sfx.shieldPop(); shake = 6;
+    burst(pl.x + pl.w/2, pl.y + pl.h/2, 20, '#3fa9ff', 220, 100, 0.6, 4);
+    return false;
+  }
+  die(reason); return true;
+}
 function score(){ return feet(pl.x) + coinCount * 15 + stomps * 25; }
 function ballPos(p, b){ return {cx: p.x + b.x + (b.roll ? Math.sin(time*b.spd + b.ph) * b.roll : 0), cy: p.y - 15}; }
 function monPos(p, m){
@@ -519,6 +592,55 @@ function drawChar(c, ch, w, h, vy, t){
   }
   c.fillStyle = '#fff'; c.beginPath(); c.ellipse(4, -2, 5, 6, 0, 0, Math.PI*2); c.ellipse(12, -2, 4, 6, 0, 0, Math.PI*2); c.fill();
   c.fillStyle = ink; c.beginPath(); c.arc(6, -1 + eyeDrop, 2.5, 0, Math.PI*2); c.arc(13, -1 + eyeDrop, 2.2, 0, Math.PI*2); c.fill();
+}
+
+// power-up icons, centred on (0,0), about 20px across
+function drawIcon(c, kind){
+  const ink = '#1d2340'; c.lineJoin = 'round'; c.lineCap = 'round';
+  if (kind === 'magnet'){
+    c.strokeStyle = '#e63946'; c.lineWidth = 6; c.beginPath(); c.moveTo(-7, -8); c.lineTo(-7, 0); c.arc(0, 0, 7, Math.PI, 0, true); c.lineTo(7, -8); c.stroke();
+    c.strokeStyle = '#e8ebf3'; c.lineCap = 'butt'; c.beginPath(); c.moveTo(-7, -10); c.lineTo(-7, -5); c.moveTo(7, -10); c.lineTo(7, -5); c.stroke();
+  } else if (kind === 'shield'){
+    c.fillStyle = '#3fa9ff'; c.strokeStyle = ink; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(0, -11); c.lineTo(9, -7); c.quadraticCurveTo(9, 5, 0, 11); c.quadraticCurveTo(-9, 5, -9, -7); c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.8)'; c.beginPath(); c.moveTo(0, -7); c.lineTo(0, 7); c.stroke();
+  } else if (kind === 'star'){
+    c.fillStyle = '#ffd23f'; c.strokeStyle = ink; c.lineWidth = 2; c.beginPath();
+    for (let i = 0; i < 10; i++){ const a = -Math.PI/2 + i*Math.PI/5, r = i % 2 ? 4.8 : 11; c.lineTo(Math.cos(a)*r, Math.sin(a)*r); }
+    c.closePath(); c.fill(); c.stroke();
+  } else {
+    drawJetpack(c, true);
+  }
+}
+function drawJetpack(c, flame){
+  const ink = '#1d2340'; c.strokeStyle = ink; c.lineWidth = 1.8;
+  if (flame){
+    const fl = 6 + Math.random()*6;
+    for (const x of [-4.5, 4.5]){ c.fillStyle = '#ff5e3a'; c.beginPath(); c.moveTo(x - 3, 7); c.lineTo(x, 7 + fl); c.lineTo(x + 3, 7); c.fill();
+      c.fillStyle = '#ffd23f'; c.beginPath(); c.moveTo(x - 1.5, 7); c.lineTo(x, 7 + fl*0.6); c.lineTo(x + 1.5, 7); c.fill(); }
+  }
+  for (const x of [-8, 1]){ c.fillStyle = '#c9d2e3'; rrect(c, x, -9, 7, 16, 3); c.fill(); c.stroke(); c.fillStyle = '#e63946'; rrect(c, x, -9, 7, 5, 2); c.fill(); c.stroke(); }
+}
+// a floating power-up capsule
+function drawPower(x, y, kind){
+  const P = POWERS[kind], ultra = kind === 'jet', col = ultra ? rainbow() : P.color;
+  y += Math.sin(time*3 + x*0.01) * 5;
+  ctx.save(); ctx.translate(x, y);
+  if (ultra){                                          // spinning rainbow rays + sparkles
+    for (let i = 0; i < 10; i++){
+      ctx.save(); ctx.rotate(time*1.5 + i*Math.PI/5); ctx.globalAlpha = 0.45; ctx.fillStyle = rainbow(i*36);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-5, -44); ctx.lineTo(5, -44); ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 4; i++){ const a = time*2 + i*Math.PI/2, r = 28 + Math.sin(time*5 + i)*4; ctx.fillStyle = '#fff';
+      ctx.fillRect(Math.cos(a)*r - 1.5, Math.sin(a)*r - 1.5, 3, 3); }
+  }
+  ctx.shadowColor = col; ctx.shadowBlur = ultra ? 24 : kind === 'magnet' ? 8 : 16;
+  ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.strokeStyle = col; ctx.lineWidth = ultra ? 4 : 3;
+  ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.shadowBlur = 0;
+  drawIcon(ctx, kind);
+  ctx.restore();
 }
 
 // little spiky ball
@@ -731,6 +853,9 @@ function render(){
     ctx.beginPath(); ctx.ellipse(sx, c.y, 10*wob + 2, 11, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
   }
 
+  // power-ups
+  for (const it of items){ const sx = it.x - camX; if (sx > -60 && sx < W + 60) drawPower(sx, it.y, it.kind); }
+
   // platforms
   for (const p of plats){
     const x = p.x - camX; if (x - 300 > W + 20 || x + p.w < -20) continue;
@@ -793,7 +918,17 @@ function render(){
     ctx.save(); ctx.translate(px, py - pl.h/2);
     if (pl.spin > 0) ctx.rotate((1 - pl.spin) * Math.PI*2);
     ctx.scale(pl.sx, pl.sy);
+    if (pl.inv > 0 && Math.floor(time*20) % 2) ctx.globalAlpha = 0.45;
+    if (pw.star > 0){ ctx.fillStyle = rainbow(); ctx.globalAlpha *= 0.4; ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = pl.inv > 0 && Math.floor(time*20) % 2 ? 0.45 : 1; }
+    if (pw.jet > 0){ ctx.save(); ctx.translate(-pl.w/2 - 3, 2); drawJetpack(ctx, pl.held); ctx.restore(); }
     drawChar(ctx, ch, pl.w, pl.h, pl.vy, time);
+    if (pw.star > 0 && Math.random() < 0.5) parts.push({x: pl.x + rand(0, pl.w), y: pl.y + rand(0, pl.h), vx: rand(-60, 60), vy: rand(-120, -20), life:0.4, max:0.4, color: rainbow(rand(0, 360)), size: 3});
+    if (pw.shield > 0 && (pw.shield > 2 || Math.floor(time*8) % 2)){
+      ctx.fillStyle = 'rgba(63,169,255,.16)'; ctx.strokeStyle = 'rgba(120,200,255,.9)'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(0, 0, 31 + Math.sin(time*6)*1.5, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.arc(0, 0, 25, -2.4, -1.6); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
     ctx.restore();
   }
 
@@ -814,6 +949,32 @@ function render(){
     ctx.strokeText(banner.sub, W/2, 206); ctx.fillText(banner.sub, W/2, 206);
     ctx.globalAlpha = 1;
   }
+  // active power-ups: icons with a countdown ring, top centre
+  const act = Object.keys(pw).filter(k => pw[k] > 0);
+  act.forEach((k, i) => {
+    const x = W/2 + (i - (act.length - 1)/2) * 50, y = 34, P = POWERS[k];
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(10,14,30,.55)'; ctx.beginPath(); ctx.arc(0, 0, 21, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = k === 'jet' ? rainbow() : P.color; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(0, 0, 19, -Math.PI/2, -Math.PI/2 + Math.PI*2*clamp(pw[k] / P.time, 0, 1)); ctx.stroke();
+    ctx.scale(0.85, 0.85); drawIcon(ctx, k); ctx.restore();
+  });
+  if (pwBanner.t > 0 && state === 'play'){
+    const P = POWERS[pwBanner.kind], ultra = pwBanner.kind === 'jet', y = 108;
+    const a = Math.min(1, pwBanner.t * 3, (pwBanner.max - pwBanner.t) * 6);
+    ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.strokeStyle = '#1d2340';
+    ctx.save(); ctx.translate(W/2, y); if (ultra) ctx.scale(1 + Math.sin(time*10)*0.04, 1 + Math.sin(time*10)*0.04);
+    ctx.font = `700 ${ultra ? 22 : 16}px Fredoka, sans-serif`; ctx.lineWidth = 5;
+    ctx.fillStyle = ultra ? rainbow() : P.color; ctx.strokeText(P.rarity + '!', 0, -28); ctx.fillText(P.rarity + '!', 0, -28);
+    ctx.font = `700 ${ultra ? 44 : 32}px Fredoka, sans-serif`; ctx.lineWidth = 7;
+    if (ultra){ const tg = ctx.createLinearGradient(-150, 0, 150, 0); for (let i = 0; i <= 6; i++) tg.addColorStop(i/6, rainbow(i*60)); ctx.fillStyle = tg; }
+    else ctx.fillStyle = '#fff';
+    ctx.strokeText(P.name, 0, 10); ctx.fillText(P.name, 0, 10);
+    ctx.font = '500 17px Fredoka, sans-serif'; ctx.lineWidth = 4; ctx.fillStyle = '#fff';
+    ctx.strokeText(P.sub, 0, 36); ctx.fillText(P.sub, 0, 36);
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+  if (flash > 0){ ctx.fillStyle = `rgba(255,255,255,${flash*0.7})`; ctx.fillRect(-30, -viewTop - 30, W + 60, H + viewTop + 60); }
   if (unlockBanner.t > 0 && state === 'play'){
     const a = Math.min(1, unlockBanner.t * 2, (2.8 - unlockBanner.t) * 4), y = 345;
     ctx.globalAlpha = a; ctx.textAlign = 'center';
@@ -874,6 +1035,7 @@ function gameOver(){
     `<div class="row"><span>Distance</span><span>${ft.toLocaleString()} ft</span></div>
      <div class="row"><span>Coins</span><span>${coinCount} × 15</span></div>
      <div class="row"><span>Monsters stomped</span><span>${stomps} × 25</span></div>
+     <div class="row"><span>Power-ups grabbed</span><span>${pwCount}</span></div>
      <div class="row"><span>Level reached</span><span>${level}</span></div>
      <div class="row"><span>Score</span><span class="${pl.newBest ? 'new' : ''}">${score()}</span></div>
      <div class="row"><span>Best</span><span>${best}</span></div>` +
@@ -881,7 +1043,7 @@ function gameOver(){
 }
 
 function press(){ ensureAudio(); if (state === 'play'){ pl.buffer = 0.12; pl.held = true; } }
-function release(){ if (state === 'play' && pl.held){ pl.held = false; { const c = CUT*jumpMul(spaceAt(pl.x)); if (pl.vy < c) pl.vy = c; } } }
+function release(){ if (state === 'play' && pl.held){ pl.held = false; if (pw.jet > 0) return; { const c = CUT*jumpMul(spaceAt(pl.x)); if (pl.vy < c) pl.vy = c; } } }
 
 addEventListener('keydown', e => {
   const jumpKey = e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW';

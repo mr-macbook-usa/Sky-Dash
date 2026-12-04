@@ -19,6 +19,16 @@ Open `index.html` in any modern browser — no build step or server needed.
 - Procedurally generated platforms that get faster and harder with distance
 - Moving platforms, crumbling platforms, spikes and spinning saws
 - Monsters: red horned walkers patrol platforms and purple bats hover at jump height. Dodge them, or land on top to stomp them for +25 points
+- Glowing power-ups float above platforms. Hop to grab them. Rarer ones are rarer for a reason:
+
+  | Rarity | Power-up | What it does |
+  |---|---|---|
+  | Common (55%) | 🧲 Coin Magnet | pulls nearby coins to you for 9 s |
+  | Rare (30%) | 🛡️ Shield | blocks one hit, or bounces you back out of a pit (up to 15 s) |
+  | Epic (12%) | ⭐ Super Star | 6 s of invincibility, smashing monsters you touch |
+  | **ULTRA RARE (3%)** | 🚀 **Jetpack** | 7 s of flight: hold jump to fly, invincible, built-in coin magnet, extra speed. When the fuel runs out you get a shield for a safe landing |
+
+  The jetpack is about 1 in every 400 platforms, so most runs won't see one.
 - Little spiky balls sit on platforms (and roll back and forth later on)
 - Coins (worth 15 points each) and a saved best score
 - New level every 1,000 ft, climbing through the real layers of the atmosphere (sped up). The HUD shows your real-world altitude:
