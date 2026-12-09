@@ -27,14 +27,30 @@
   .hint{font-size:14px}
   .panel{max-height:calc(100vh - 24px);overflow:auto;box-sizing:border-box}
   #charsWrap h2{margin:14px 0 6px;font-size:16px;color:#1d2340;letter-spacing:.5px}
-  #chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}
+  .chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}
   .card{font:inherit;background:#f3f4fa;border:2px solid #dfe2ee;border-radius:12px;padding:6px 2px 4px;cursor:pointer;color:#1d2340;display:flex;flex-direction:column;align-items:center;gap:2px}
   .card canvas{width:44px;height:52px}
   .card .nm{font-size:13px;font-weight:700}
   .card .req{font-size:11px;color:#8a90aa;font-weight:500}
   .card.sel{border-color:#ff8a00;background:#fff4e5;box-shadow:0 3px 0 #ffcf99}
-  .card.locked{cursor:default;opacity:.75}
-  .card.locked canvas{filter:brightness(0) opacity(.35)}
+  .card.locked{background:#eceef4}
+  .card.locked canvas{filter:grayscale(.55) opacity(.55)}           /* greyed out, real colours still visible */
+  .card.locked .nm{color:#8a90aa}
+  .card .req.can{color:#1f9e55;font-weight:700}
+  .card.confirm{border-color:#1f9e55;background:#e9f9ef;box-shadow:0 3px 0 #a6e3bf}
+  .card.confirm canvas{filter:none}
+  .card.nope{animation:nope .35s}
+  @keyframes nope{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+  #skinRow{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:6px}
+  #skinRow canvas{width:44px;height:52px}
+  #skinRow .nm{font-weight:700;font-size:18px;min-width:84px}
+  .arrow{font:inherit;font-size:18px;background:#eef0f7;border:2px solid #dfe2ee;border-radius:10px;width:40px;height:40px;cursor:pointer;color:#1d2340}
+  .shopbtn{font:inherit;font-weight:700;font-size:17px;background:#2f6fe0;color:#fff;border:none;border-radius:12px;padding:9px 18px;cursor:pointer;box-shadow:0 4px 0 #1f4fa8;margin-top:10px}
+  .shopbtn:active{transform:translateY(3px);box-shadow:0 1px 0 #1f4fa8}
+  #shopPanel h1{color:#2f6fe0}
+  #shopPanel h2{margin:14px 0 6px;font-size:15px;color:#1d2340;text-align:left}
+  #bankLine{font-size:20px;font-weight:700;color:#1d2340;margin:4px 0}
+  #shopMsg{min-height:20px;font-size:14px}
   .card.fresh{animation:pop .6s ease 2}
   @keyframes pop{50%{transform:scale(1.12)}}
   kbd{background:#eef0f7;border:1px solid #cfd3e3;border-bottom-width:2px;border-radius:5px;padding:0 5px;font-family:inherit;font-size:13px}
@@ -57,13 +73,24 @@
 </div>
 
 <div id="overlay">
-  <div class="panel">
+  <div class="panel" id="shopPanel" style="display:none">
+    <h1>SKIN SHOP</h1>
+    <div id="bankLine"></div>
+    <p id="shopMsg">Collect coins on your runs to buy new skins.</p>
+    <h2>Buy with coins</h2><div id="buyGrid" class="chars"></div>
+    <h2>Earn by reaching a distance</h2><div id="ftGrid" class="chars"></div>
+    <button id="shopBack" class="shopbtn" style="background:#ff8a00;box-shadow:0 4px 0 #c26500">Back</button>
+  </div>
+  <div class="panel" id="mainPanel">
     <h1 id="title">SKY DASH</h1>
     <p id="msg">Climb from the clouds all the way to outer space.</p>
     <div id="stats"></div>
-    <div id="charsWrap"><h2>CHARACTER <span id="charCount" style="color:#8a90aa;font-weight:500"></span></h2><div id="chars"></div></div>
+    <div id="charsWrap">
+      <div id="skinRow"><button class="arrow" id="prevSkin" aria-label="Previous skin">◀</button><canvas id="skinPrev" width="88" height="104"></canvas><span class="nm" id="skinName"></span><button class="arrow" id="nextSkin" aria-label="Next skin">▶</button></div>
+      <button class="shopbtn" id="shopBtn">🛍 Skin shop · 🪙 <span id="bankA">0</span></button>
+    </div>
     <button id="play">Play</button>
-    <p class="hint"><kbd>Space</kbd> / <kbd>↑</kbd> / tap to jump · jump again in mid-air to double-jump · hold for higher jumps · dodge monsters and spiky balls, or stomp monsters from above · grab glowing power-ups (there's an ULTRA RARE jetpack!) · <kbd>P</kbd> pause · <kbd>←</kbd><kbd>→</kbd> pick character</p>
+    <p class="hint"><kbd>Space</kbd> / <kbd>↑</kbd> / tap to jump · jump again in mid-air to double-jump · hold for higher jumps · dodge monsters and spiky balls, or stomp monsters from above · grab glowing power-ups (the ULTRA RARE jetpack flies you up a whole layer!) · coins go to your bank for the skin shop · <kbd>P</kbd> pause · <kbd>←</kbd><kbd>→</kbd> switch skin</p>
   </div>
 </div>
 
@@ -91,8 +118,8 @@ const lerp = (a,b,t) => a + (b-a)*t;
 // ---------- tuning ----------
 const GRAV = 2600, JUMP = -880, DJUMP = -780, MAXFALL = 1150, CUT = -380;
 const meters = x => Math.max(0, Math.floor(x / 40));
-const diffAt = x => clamp(meters(x) / 2500, 0, 1);                      // 0 → 1 over first 2500 m
-const speedAt = x => { const m = meters(x); return 330 + 340*(1 - Math.exp(-m/1200)) + m*0.015; }; // keeps creeping up forever
+const diffAt = x => clamp(meters(x) / 4000, 0, 1);                      // 0 → 1 over first 4000 m
+const speedAt = x => { const m = meters(x); return 300 + 260*(1 - Math.exp(-m/1500)) + m*0.01; }; // keeps creeping up forever
 const LEVEL_FT = 1000;
 const feet = x => Math.max(0, Math.floor(x / 12)); // 12 px ≈ 1 ft of run
 
@@ -137,10 +164,24 @@ const CHARS = [
   {name:'Bolt',   ft:5000,  body:'#b8c2d6', acc:'antenna', color:'#4fd1c5', trail:'79,209,197', r:5},
   {name:'Comet',  ft:7500,  body:'#6ec6ff', acc:'star',    color:'#fff27a', trail:'150,220,255'},
   {name:'Royal',  ft:10000, body:'#9b6bff', acc:'crown',   color:'#ffd23f', trail:'155,107,255'},
+  // ---- shop skins, bought with banked coins ----
+  {name:'Mochi',   price:40,  body:'#fff6f2', acc:'cheeks',  color:'#ff9fb8', trail:'255,210,225'},
+  {name:'Cactus',  price:80,  body:'#5fbf6b', acc:'spines',  color:'#ff7eb6', trail:'95,191,107'},
+  {name:'Penguin', price:120, body:'#2b3147', acc:'penguin', color:'#ffa62b', trail:'200,210,230'},
+  {name:'Frog',    price:160, body:'#8bd450', acc:'frog',    color:'#3f8a2a', trail:'139,212,80', ey:-19},
+  {name:'Tiger',   price:220, body:'#ff9f1c', acc:'stripes', color:'#1d2340', trail:'255,159,28'},
+  {name:'Panda',   price:300, body:'#f7f7f7', acc:'panda',   color:'#1d2340', trail:'225,225,225'},
+  {name:'Astro',   price:400, body:'#eef1f7', acc:'helmet',  color:'#1d2b4f', trail:'200,220,255'},
+  {name:'Magma',   price:500, body:'#2b1a1a', acc:'lava',    color:'#ff7a1a', trail:'255,122,26'},
+  {name:'Galaxy',  price:650, body:'#2a1650', acc:'galaxy',  color:'#ff8fe0', trail:'170,120,255'},
+  {name:'Prism',   price:900, body:'#ff5e5e', acc:'rainbow', color:'#ffffff', trail:'255,255,255'},
 ];
 let maxFt = 0, charIdx = 0, newUnlocks = [];
 try { maxFt = +localStorage.getItem('skydash_maxft') || 0; charIdx = +localStorage.getItem('skydash_char') || 0; } catch(e) {}
-const isUnlocked = i => maxFt >= CHARS[i].ft;
+let bank = 0, owned = new Set();
+try { bank = +localStorage.getItem('skydash_bank') || 0; owned = new Set(JSON.parse(localStorage.getItem('skydash_owned') || '[]')); } catch(e) {}
+const isUnlocked = i => CHARS[i].price != null ? owned.has(CHARS[i].name) : maxFt >= CHARS[i].ft;
+function saveBank(){ try { localStorage.setItem('skydash_bank', bank); localStorage.setItem('skydash_owned', JSON.stringify([...owned])); } catch(e) {} }
 if (!CHARS[charIdx] || !isUnlocked(charIdx)) charIdx = 0;
 function saveProgress(){ try { localStorage.setItem('skydash_maxft', maxFt); localStorage.setItem('skydash_char', charIdx); } catch(e) {} }
 
@@ -153,7 +194,7 @@ const POWERS = {
   magnet:{name:'Coin Magnet', rarity:'COMMON',     color:'#c3cbe0', time:9,  sub:'Pulls nearby coins to you'},
   shield:{name:'Shield',      rarity:'RARE',       color:'#3fa9ff', time:15, sub:'Blocks one hit, or saves you from a fall'},
   star:  {name:'Super Star',  rarity:'EPIC',       color:'#b45cff', time:6,  sub:'Invincible · smash through monsters'},
-  jet:   {name:'JETPACK',     rarity:'ULTRA RARE', color:'rainbow', time:7,  sub:'Hold jump to fly · invincible · coin magnet'},
+  jet:   {name:'JETPACK',     rarity:'ULTRA RARE', color:'rainbow', time:7,  sub:'Blasting you up to the next layer of the sky!'},
 };
 const rollPower = () => { const r = Math.random(); return r < 0.03 ? 'jet' : r < 0.15 ? 'star' : r < 0.45 ? 'shield' : 'magnet'; };
 let items = [], pw = {magnet:0, shield:0, star:0, jet:0}, pwBanner = {t:0}, flash = 0, pwCount = 0;
@@ -185,15 +226,15 @@ function genNext(){
   const sz = spaceAt(sx);
   const air = 2 * (-JUMP*jumpMul(sz)) / (GRAV*gravMul(sz)); // time for a single jump to land at the same height
   const reach = sp * air * 0.8;                   // safe single-jump horizontal reach
-  let gap = rand(60 + 50*d, 90 + (reach - 90) * (0.4 + 0.6*d));
-  let ny = clamp(last.baseY + rand(-1,1) * (30 + 90*d), 240, 470);
-  if (ny < last.baseY - 110) ny = last.baseY - 110;
+  let gap = rand(55 + 40*d, 85 + (reach - 85) * (0.3 + 0.45*d));
+  let ny = clamp(last.baseY + rand(-1,1) * (25 + 70*d), 240, 470);
+  if (ny < last.baseY - 95) ny = last.baseY - 95;
   if (ny < last.baseY - 40) gap *= 0.8;           // jumping upward covers less ground
 
-  const p = mkPlat(sx + gap, ny, rand(lerp(420,150,d), lerp(760,340,d)), 'normal');
+  const p = mkPlat(sx + gap, ny, rand(lerp(460,200,d), lerp(800,400,d)), 'normal');
   const r = Math.random();
-  const pMove = d > 0.3 ? 0.1 + 0.18*d : 0;
-  const pCrumble = d > 0.45 ? 0.08 + 0.14*d : 0;
+  const pMove = d > 0.3 ? 0.08 + 0.12*d : 0;
+  const pCrumble = d > 0.45 ? 0.06 + 0.1*d : 0;
 
   if (r < pMove){
     p.type = 'moving'; p.w = rand(150, 230);
@@ -203,7 +244,7 @@ function genNext(){
     p.type = 'crumble'; p.w = rand(130, 220);
   } else {
     // spikes
-    if (d > 0.05 && p.w > 260 && Math.random() < 0.25 + 0.55*d){
+    if (d > 0.05 && p.w > 260 && Math.random() < 0.18 + 0.4*d){
       const n = 1 + Math.floor(Math.random() * (1 + 3*d));
       const sw = n * 28, x0 = rand(120, p.w - 120 - sw);
       if (x0 > 100) p.spikes.push({x:x0, w:sw});
@@ -213,7 +254,7 @@ function genNext(){
       }
     }
     // spinning saws (kept away from spikes so there's always a way through)
-    if (d > 0.5 && p.w > 260 && Math.random() < 0.15 + 0.5*(d - 0.5)){
+    if (d > 0.5 && p.w > 260 && Math.random() < 0.1 + 0.35*(d - 0.5)){
       const sxp = rand(110, p.w - 110);
       if (!p.spikes.some(s => Math.abs((s.x + s.w/2) - sxp) < 170))
         p.saws.push({x:sxp, h:rand(85,110), amp:rand(25,45), spd:rand(2,3.2 + 1.5*d), ph:rand(0, Math.PI*2)});
@@ -226,33 +267,33 @@ function genNext(){
       !p.mons.some(m => Math.abs(m.x - x) < pad + r + (m.range || 0)) &&
       !p.balls.some(b => Math.abs(b.x - x) < pad + r + b.roll);
     const tryPlace = (r, make) => { for (let k = 0; k < 4; k++){ const x = rand(110 + r, p.w - 110 - r); if (free(x, r)){ make(x); return; } } };
-    if (d > 0.04 && p.w > 300 && Math.random() < 0.2 + 0.3*d){             // walking monster: jump over it or stomp it
+    if (d > 0.04 && p.w > 300 && Math.random() < 0.14 + 0.22*d){            // walking monster: jump over it or stomp it
       const range = rand(30, 70);
       tryPlace(range, x => p.mons.push({kind:'blob', x, range, off:rand(-range, range), dir:Math.random() < .5 ? -1 : 1, spd:rand(40, 70 + 60*d)}));
     }
-    if (d > 0.07 && p.w > 260 && Math.random() < 0.18 + 0.35*d){           // bat hovering at jump height: run under it, don't jump into it
+    if (d > 0.07 && p.w > 260 && Math.random() < 0.12 + 0.25*d){           // bat hovering at jump height: run under it, don't jump into it
       tryPlace(0, x => p.mons.push({kind:'bat', x, h:rand(88, 112), amp:rand(8, 16), spd:rand(2.5, 4), ph:rand(0, Math.PI*2)}));
     }
-    if (d > 0.02 && p.w > 240 && Math.random() < 0.22 + 0.3*d){            // little spiky ball, rolls back and forth later on
+    if (d > 0.02 && p.w > 240 && Math.random() < 0.15 + 0.22*d){           // little spiky ball, rolls back and forth later on
       const roll = d > 0.35 ? rand(30, 60) : 0;
       tryPlace(roll, x => p.balls.push({x, roll, spd:rand(1.5, 2.5), ph:rand(0, Math.PI*2)}));
     }
-    if (sx > 1500 && p.w > 240 && Math.random() < 0.09)                    // power-up, floating a small hop above the ground
+    if (sx > 1500 && p.w > 240 && Math.random() < 0.13)                    // power-up, floating a small hop above the ground
       tryPlace(0, x => items.push({x: p.x + x, y: p.baseY - 78, kind: rollPower(), got:false}));
   }
   // high bat over a gap: only a careless double-jump hits it
-  if (d > 0.3 && gap > 150 && Math.random() < 0.15 + 0.2*d)
+  if (d > 0.35 && gap > 150 && Math.random() < 0.1 + 0.15*d)
     p.mons.push({kind:'bat', x:-gap/2, h:p.baseY - Math.min(last.baseY, p.baseY) + rand(240, 265) + 80*sz, amp:rand(14, 24), spd:rand(2, 3.5), ph:rand(0, Math.PI*2)});
   plats.push(p);
 
   // coins
-  if (Math.random() < 0.45){
+  if (Math.random() < 0.6){
     const n = 4, top = Math.min(last.baseY, p.baseY) - 70;
     for (let i = 0; i < n; i++){
       const t = (i + 1) / (n + 1);
       coins.push({x: sx + gap*t, y: top - Math.sin(Math.PI*t) * 70, got:false});
     }
-  } else if (p.type === 'normal' && Math.random() < 0.35 && p.spikes.length === 0 && p.saws.length === 0){
+  } else if (p.type === 'normal' && Math.random() < 0.5 && p.spikes.length === 0 && p.saws.length === 0){
     for (let i = 0; i < 5; i++) coins.push({x: p.x + p.w/2 + (i-2)*36, y: p.baseY - 60, got:false});
   }
 }
@@ -298,13 +339,7 @@ function update(dt){
   const sp = speedAt(pl.x);
   const sz = spaceAt(pl.x), gm = gravMul(sz), jm = jumpMul(sz);
   pl.inv = Math.max(0, pl.inv - dt); flash = Math.max(0, flash - dt*2.5); if (pwBanner.t > 0) pwBanner.t -= dt;
-  for (const k in pw) if (pw[k] > 0){
-    pw[k] -= dt;
-    if (pw[k] <= 0 && k === 'jet'){                   // jetpack runs dry: you get a shield so the landing is safe
-      pw.shield = Math.max(pw.shield, 8); pl.inv = 0.8; pl.jumps = 1;
-      floats.push({x: pl.x + pl.w/2, y: pl.y - 10, t:1.2, text:'Fuel empty · shield on!'});
-    }
-  }
+  for (const k in pw) if (pw[k] > 0 && k !== 'jet') pw[k] -= dt;   // the jetpack's ring tracks flight progress instead
   const jet = pw.jet > 0, invincible = jet || pw.star > 0;
 
   // platforms
@@ -327,14 +362,21 @@ function update(dt){
 
   // run forward, blocked by pillar walls
   const prevRight = pl.x + pl.w;
-  pl.x += sp*(jet ? 1.35 : pw.star > 0 ? 1.15 : 1)*dt;
-  for (const p of plats){
+  pl.x += (jet ? pl.jetV : sp*(pw.star > 0 ? 1.15 : 1))*dt;
+  if (jet){
+    pw.jet = POWERS.jet.time * clamp((pl.jetTo - pl.x) / (pl.jetTo - pl.jetFrom), 0, 1);
+    if (pl.x >= pl.jetTo){                            // arrived at the next layer: drop back in with a shield
+      pw.jet = 0; pw.shield = Math.max(pw.shield, 8); pl.inv = 0.8; pl.jumps = 1; pl.vy = 0;
+      floats.push({x: pl.x + pl.w/2, y: pl.y - 10, t:1.4, text:'Next layer! · shield on'});
+    }
+  } else for (const p of plats){
     if (p.type !== 'normal') continue;
     if (prevRight <= p.x + 1 && pl.x + pl.w > p.x && pl.y + pl.h > p.y + 8) pl.x = p.x - pl.w;
   }
 
   // jumping (with buffering + coyote time)
   pl.buffer -= dt; pl.coyote -= dt;
+  if (jet) pl.buffer = 0;
   if (pl.buffer > 0){
     if (pl.ground || pl.coyote > 0){
       pl.vy = JUMP*jm; pl.jumps = 1; pl.ground = null; pl.coyote = 0; pl.buffer = 0;
@@ -348,23 +390,19 @@ function update(dt){
   }
 
   // vertical movement
+  if (jet){                                            // autopilot: cruise high above everything
+    pl.ground = null; pl.vy = clamp((165 - pl.y)*4, -900, 600); pl.y += pl.vy*dt;
+    for (let i = 0; i < 2; i++) parts.push({x: pl.x - 4, y: pl.y + pl.h - 6, vx: rand(-260, -120), vy: rand(60, 200), life:0.35, max:0.35, color: Math.random() < .5 ? '#ffb347' : '#ff5e3a', size: rand(3, 7)});
+  } else {
   if (pl.ground){
     const g = pl.ground;
     if (pl.x + pl.w <= g.x + 2 || pl.x >= g.x + g.w - 2){
-      pl.ground = null; pl.coyote = 0.09; pl.jumps = Math.max(pl.jumps, 1);
+      pl.ground = null; pl.coyote = 0.14; pl.jumps = Math.max(pl.jumps, 1);
     } else { pl.y = g.y - pl.h; pl.vy = 0; }
   }
   if (!pl.ground){
-    if (jet && pl.held){
-      pl.vy = Math.max(-560, pl.vy - 3600*dt);
-      if (Math.random() < 0.8) parts.push({x: pl.x - 4, y: pl.y + pl.h - 6, vx: rand(-80, 20), vy: rand(150, 320), life:0.3, max:0.3, color: Math.random() < .5 ? '#ffb347' : '#ff5e3a', size: rand(3, 6)});
-    }
     pl.vy = Math.min(MAXFALL*lerp(1, 0.7, sz), pl.vy + GRAV*gm*dt);
     pl.y += pl.vy*dt;
-    if (jet){                                         // keep the jetpack on screen: ceiling, and it never lets you fall out
-      if (pl.y < 70){ pl.y = 70; pl.vy = Math.max(pl.vy, 0); }
-      if (pl.y + pl.h > H - 40 && pl.vy > 0) pl.vy = -520;
-    }
     for (const p of plats){
       if (p.gone) continue;
       if (pl.x + pl.w > p.x + 2 && pl.x < p.x + p.w - 2 && pl.vy >= 0 &&
@@ -372,10 +410,11 @@ function update(dt){
         pl.y = p.y - pl.h; pl.vy = 0; pl.ground = p; pl.jumps = 0; pl.spin = 0;
         pl.sx = 1.3; pl.sy = 0.72;
         burst(pl.x + pl.w/2, pl.y + pl.h, 5, 'rgba(255,255,255,.7)', 110, 0, 0.3, 3);
-        if (p.type === 'crumble' && p.crumble < 0) p.crumble = 0.45;
+        if (p.type === 'crumble' && p.crumble < 0) p.crumble = 0.7;
         break;
       }
     }
+  }
   }
 
   pl.sx = lerp(pl.sx, 1, Math.min(1, dt*12)); pl.sy = lerp(pl.sy, 1, Math.min(1, dt*12));
@@ -395,21 +434,21 @@ function update(dt){
   for (const p of plats){
     if (p.x > pl.x + 400 || p.x + p.w < pl.x - 400) continue;
     for (const s of p.spikes){
-      const sx = p.x + s.x + 5, sy = p.y - 18, sw = s.w - 10;
+      const sx = p.x + s.x + 5, sy = p.y - 14, sw = s.w - 14;
       if (bx < sx + sw && bx + bw > sx && by < p.y && by + bh > sy) { if (!invincible && hurt('Spiked!')) return; }
     }
     for (const s of p.saws){
       const cx = p.x + s.x, cy = p.y - s.h + Math.sin(time*s.spd + s.ph) * s.amp;
       const nx = clamp(cx, bx, bx + bw), ny = clamp(cy, by, by + bh);
-      if ((nx - cx)**2 + (ny - cy)**2 < 17*17) { if (!invincible && hurt('Sawed!')) return; }
+      if ((nx - cx)**2 + (ny - cy)**2 < 14*14) { if (!invincible && hurt('Sawed!')) return; }
     }
     for (const b of p.balls){
       const {cx, cy} = ballPos(p, b);
-      if (hitCircle(cx, cy, 15)) { if (!invincible && hurt('Spiked!')) return; }
+      if (hitCircle(cx, cy, 12)) { if (!invincible && hurt('Spiked!')) return; }
     }
     for (const m of p.mons){
       if (m.dead) continue;
-      const {cx, cy} = monPos(p, m), r = m.kind === 'bat' ? 14 : 15;
+      const {cx, cy} = monPos(p, m), r = m.kind === 'bat' ? 12 : 13;
       if (!hitCircle(cx, cy, r)) continue;
       if (pl.vy > 0 && pl.prevY + pl.h <= cy - r*0.3 + 6){                // landed on top: stomp!
         m.dead = true; m.dvy = -300; m.dy = 0; m.rot = 0; stomps++;
@@ -448,6 +487,11 @@ function update(dt){
     if (it.got || Math.abs(it.x - (pl.x + pl.w/2)) > 30 || Math.abs(it.y - (pl.y + pl.h/2)) > 34) continue;
     it.got = true; pwCount++;
     const P = POWERS[it.kind]; pw[it.kind] = P.time; sfx.power(it.kind);
+    if (it.kind === 'jet'){                           // fly to the start of the next layer (or the one after, if the next is very close)
+      let to = (Math.floor(feet(pl.x) / LEVEL_FT) + 1) * LEVEL_FT;
+      if (to - feet(pl.x) < 400) to += LEVEL_FT;
+      pl.jetFrom = pl.x; pl.jetTo = to*12 + 6; pl.jetV = Math.max(sp*1.6, (pl.jetTo - pl.x) / 3.5); pl.ground = null;
+    }
     pwBanner = {t: it.kind === 'jet' ? 3 : 2, max: it.kind === 'jet' ? 3 : 2, kind: it.kind};
     if (it.kind === 'jet'){ flash = 1; shake = 8; for (let i = 0; i < 40; i++) burst(it.x, it.y, 1, `hsl(${i*9},95%,62%)`, 320, 160, 1, 5); }
     else burst(it.x, it.y, 16, P.color, 200, 80, 0.6, 4);
@@ -526,6 +570,7 @@ function die(reason){
   const s = score(), isNew = s > best;
   if (isNew){ best = s; try { localStorage.setItem('skydash_best_ft', best); } catch(e) {} hud.best.textContent = best; }
   pl.deathReason = reason; pl.newBest = isNew;
+  bank += coinCount; saveBank();
   saveProgress();
 }
 
@@ -557,7 +602,15 @@ function drawChar(c, ch, w, h, vy, t){
     }
   }
   c.fillStyle = 'rgba(0,0,0,.18)'; rrect(c, -w/2 + 2, top + 4, w, h, r); c.fill();
-  c.fillStyle = ch.body; rrect(c, -w/2, top, w, h, r); c.fill();
+  let fill = ch.body;
+  if (ch.acc === 'rainbow'){ fill = c.createLinearGradient(-w/2, top, w/2, top + h); for (let i = 0; i <= 6; i++) fill.addColorStop(i/6, `hsl(${(t*140 + i*60) % 360},90%,62%)`); }
+  if (ch.acc === 'galaxy'){ fill = c.createRadialGradient(4, -4, 2, 0, 0, h*0.7); fill.addColorStop(0, '#6b3fb8'); fill.addColorStop(1, '#170a33'); }
+  if (ch.acc === 'panda' || ch.acc === 'frog'){                 // ears / eye bumps sit behind the outline
+    c.fillStyle = ch.acc === 'panda' ? '#1d2340' : ch.body; c.strokeStyle = ink; c.lineWidth = 2;
+    const bumps = ch.acc === 'panda' ? [[-9, top + 2, 5.5], [9, top + 2, 5.5]] : [[4, top + 1, 7], [13, top + 1, 6]];
+    for (const [x, y, rr] of bumps){ c.beginPath(); c.arc(x, y, rr, 0, Math.PI*2); c.fill(); c.stroke(); }
+  }
+  c.fillStyle = fill; rrect(c, -w/2, top, w, h, r); c.fill();
   c.strokeStyle = ink; c.lineWidth = 2.5; c.stroke();
 
   const eyeDrop = vy > 200 ? 2 : 0;
@@ -589,9 +642,45 @@ function drawChar(c, ch, w, h, vy, t){
       c.moveTo(-11, top + 3); c.lineTo(-11, top - 7); c.lineTo(-5.5, top - 2); c.lineTo(0, top - 10); c.lineTo(5.5, top - 2);
       c.lineTo(11, top - 7); c.lineTo(11, top + 3); c.closePath(); c.fill(); c.stroke();
       c.fillStyle = '#e0457b'; c.beginPath(); c.arc(0, top - 1, 2.2, 0, Math.PI*2); c.fill(); break;
+    case 'cheeks':
+      c.fillStyle = ch.color; c.beginPath(); c.ellipse(-1, 7, 3.6, 2.3, 0, 0, Math.PI*2); c.ellipse(16, 7, 3, 2.1, 0, 0, Math.PI*2); c.fill();
+      c.strokeStyle = ink; c.lineWidth = 1.5; c.beginPath(); c.arc(8, 6, 2.5, 0.2, Math.PI - 0.2); c.stroke(); break;
+    case 'spines':
+      c.strokeStyle = 'rgba(0,0,0,.15)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-7, top + 5); c.lineTo(-7, h/2 - 4); c.moveTo(0, top + 5); c.lineTo(0, h/2 - 4); c.stroke();
+      c.strokeStyle = ink; c.lineWidth = 1.3;
+      for (let i = 0; i < 4; i++){ const y = top + 9 + i*8; c.beginPath(); c.moveTo(-w/2, y); c.lineTo(-w/2 - 4, y - 2); c.moveTo(w/2, y + 4); c.lineTo(w/2 + 4, y + 2); c.stroke(); }
+      c.fillStyle = ch.color; for (let i = 0; i < 5; i++){ const a = i/5*Math.PI*2; c.beginPath(); c.arc(-2 + Math.cos(a)*3.5, top - 2 + Math.sin(a)*3.5, 2.6, 0, Math.PI*2); c.fill(); }
+      c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(-2, top - 2, 2, 0, Math.PI*2); c.fill(); break;
+    case 'penguin':
+      c.fillStyle = '#fff'; c.beginPath(); c.ellipse(3, 7, 11, 11, 0, 0, Math.PI*2); c.fill();
+      c.fillStyle = ch.color; c.strokeStyle = ink; c.lineWidth = 1.3; c.beginPath(); c.moveTo(14, 2); c.lineTo(22, 4.5); c.lineTo(14, 7); c.closePath(); c.fill(); c.stroke(); break;
+    case 'frog':
+      c.strokeStyle = ink; c.lineWidth = 1.8; c.beginPath(); c.arc(8, 2, 7, 0.3, Math.PI - 0.3); c.stroke();
+      c.fillStyle = 'rgba(255,140,170,.6)'; c.beginPath(); c.ellipse(-3, 4, 3, 2, 0, 0, Math.PI*2); c.fill(); break;
+    case 'stripes':
+      c.strokeStyle = ch.color; c.lineWidth = 2.6; c.lineCap = 'round';
+      for (let i = 0; i < 3; i++){ const y = top + 10 + i*9; c.beginPath(); c.moveTo(-w/2 + 1, y); c.quadraticCurveTo(-w/2 + 7, y + 2, -w/2 + 10, y - 3); c.stroke(); }
+      for (const x of [-4, 3, 10]){ c.beginPath(); c.moveTo(x, top + 1); c.lineTo(x + 1, top + 6); c.stroke(); }
+      c.fillStyle = '#fff'; c.beginPath(); c.ellipse(10, 7, 8, 5, 0, 0, Math.PI*2); c.fill(); break;
+    case 'panda':
+      c.fillStyle = ch.color; c.beginPath(); c.ellipse(4, -2, 6.5, 8, -0.3, 0, Math.PI*2); c.ellipse(12.5, -2, 5.5, 8, 0.3, 0, Math.PI*2); c.fill();
+      c.beginPath(); c.ellipse(9, 6, 2.5, 1.8, 0, 0, Math.PI*2); c.fill(); break;
+    case 'helmet':
+      c.fillStyle = '#c9d2e3'; c.strokeStyle = ink; c.lineWidth = 1.5; rrect(c, -w/2 - 5, -8, 6, 17, 2); c.fill(); c.stroke();
+      c.fillStyle = ch.color; rrect(c, -4, -11, 22, 17, 7); c.fill(); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 2; c.beginPath(); c.arc(11, -4, 6, -1.6, -0.6); c.stroke(); break;
+    case 'lava': {
+      c.strokeStyle = `rgba(255,${120 + Math.sin(t*4)*40 | 0},30,.95)`; c.lineWidth = 2; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(-w/2 + 2, top + 12); c.lineTo(-8, top + 16); c.lineTo(-11, top + 24); c.lineTo(-4, top + 30);
+      c.moveTo(-w/2 + 4, h/2 - 4); c.lineTo(-2, h/2 - 10); c.lineTo(6, h/2 - 6); c.moveTo(2, top + 3); c.lineTo(-2, top + 8); c.stroke(); break; }
+    case 'galaxy':
+      for (const [x, y, sz] of [[-10, -12, 1.6], [-4, 8, 1.2], [-12, 10, 1], [10, 12, 1.4], [2, -14, 1], [-8, 0, 0.9]]){
+        c.fillStyle = `rgba(255,255,255,${0.6 + 0.4*Math.sin(t*5 + x)})`; c.fillRect(x - sz, y - sz, sz*2, sz*2); }
+      c.fillStyle = 'rgba(255,143,224,.35)'; c.beginPath(); c.ellipse(-6, 4, 7, 3, 0.5, 0, Math.PI*2); c.fill(); break;
   }
-  c.fillStyle = '#fff'; c.beginPath(); c.ellipse(4, -2, 5, 6, 0, 0, Math.PI*2); c.ellipse(12, -2, 4, 6, 0, 0, Math.PI*2); c.fill();
-  c.fillStyle = ink; c.beginPath(); c.arc(6, -1 + eyeDrop, 2.5, 0, Math.PI*2); c.arc(13, -1 + eyeDrop, 2.2, 0, Math.PI*2); c.fill();
+  const ey = ch.ey ?? -2;
+  c.fillStyle = '#fff'; c.beginPath(); c.ellipse(4, ey, 5, 6, 0, 0, Math.PI*2); c.ellipse(12, ey, 4, 6, 0, 0, Math.PI*2); c.fill();
+  c.fillStyle = ink; c.beginPath(); c.arc(6, ey + 1 + eyeDrop, 2.5, 0, Math.PI*2); c.arc(13, ey + 1 + eyeDrop, 2.2, 0, Math.PI*2); c.fill();
 }
 
 // power-up icons, centred on (0,0), about 20px across
@@ -920,7 +1009,7 @@ function render(){
     ctx.scale(pl.sx, pl.sy);
     if (pl.inv > 0 && Math.floor(time*20) % 2) ctx.globalAlpha = 0.45;
     if (pw.star > 0){ ctx.fillStyle = rainbow(); ctx.globalAlpha *= 0.4; ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = pl.inv > 0 && Math.floor(time*20) % 2 ? 0.45 : 1; }
-    if (pw.jet > 0){ ctx.save(); ctx.translate(-pl.w/2 - 3, 2); drawJetpack(ctx, pl.held); ctx.restore(); }
+    if (pw.jet > 0){ ctx.save(); ctx.translate(-pl.w/2 - 3, 2); drawJetpack(ctx, true); ctx.restore(); }
     drawChar(ctx, ch, pl.w, pl.h, pl.vy, time);
     if (pw.star > 0 && Math.random() < 0.5) parts.push({x: pl.x + rand(0, pl.w), y: pl.y + rand(0, pl.h), vx: rand(-60, 60), vy: rand(-120, -20), life:0.4, max:0.4, color: rainbow(rand(0, 360)), size: 3});
     if (pw.shield > 0 && (pw.shield > 2 || Math.floor(time*8) % 2)){
@@ -948,6 +1037,10 @@ function render(){
     ctx.font = '500 22px Fredoka, sans-serif'; ctx.lineWidth = 5;
     ctx.strokeText(banner.sub, W/2, 206); ctx.fillText(banner.sub, W/2, 206);
     ctx.globalAlpha = 1;
+  }
+  if (pw.jet > 0 && state === 'play'){
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 14; i++){ const y = 30 + (i*67 % 460), x = W - ((time*2400 + i*397) % (W + 300)); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 80 + (i % 3)*40, y); ctx.stroke(); }
   }
   // active power-ups: icons with a countdown ring, top centre
   const act = Object.keys(pw).filter(k => pw[k] > 0);
@@ -994,27 +1087,60 @@ function showOverlay(title, msg, statsHTML, btn, picker = true){
   $('title').textContent = title; $('msg').textContent = msg;
   $('stats').innerHTML = statsHTML || ''; $('play').textContent = btn;
   $('charsWrap').style.display = picker ? '' : 'none';
+  if (shopOpen) closeShop();
   if (picker) buildPicker();
   overlay.classList.remove('hidden');
 }
+function charCanvas(ch, cls){
+  const pc = document.createElement('canvas'), d = 2; pc.width = 44*d; pc.height = 52*d;
+  const c = pc.getContext('2d'); c.scale(d, d); c.translate(22, 30); drawChar(c, ch, 32, 40, 0, 0);
+  return pc;
+}
+// main screen: current skin with arrows, and the shop button
 function buildPicker(){
-  const box = $('chars'); box.innerHTML = '';
-  $('charCount').textContent = `${CHARS.filter((_, i) => isUnlocked(i)).length}/${CHARS.length}`;
-  CHARS.forEach((ch, i) => {
-    const open = isUnlocked(i), b = document.createElement('button');
-    b.className = 'card' + (i === charIdx ? ' sel' : '') + (open ? '' : ' locked') + (newUnlocks.includes(ch.name) ? ' fresh' : '');
-    b.title = open ? ch.name : `Reach ${ch.ft.toLocaleString()} ft to unlock`;
-    const pc = document.createElement('canvas'), d = 2; pc.width = 44*d; pc.height = 52*d;
-    const c = pc.getContext('2d'); c.scale(d, d); c.translate(22, 30); drawChar(c, ch, 32, 40, 0, 0);
-    b.appendChild(pc);
-    b.insertAdjacentHTML('beforeend', `<span class="nm">${ch.name}</span><span class="req">${open ? (i === charIdx ? 'Selected' : '&nbsp;') : '🔒 ' + ch.ft.toLocaleString() + ' ft'}</span>`);
-    if (open) b.addEventListener('click', e => { e.stopPropagation(); charIdx = i; saveProgress(); buildPicker(); });
-    box.appendChild(b);
-  });
+  const ch = CHARS[charIdx], pc = $('skinPrev'), c = pc.getContext('2d');
+  c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 44, 52); c.translate(22, 30); drawChar(c, ch, 32, 40, 0, 0);
+  $('skinName').textContent = ch.name;
+  $('bankA').textContent = bank.toLocaleString();
+  if (shopOpen) buildShop();
+}
+let shopOpen = false, confirmIdx = -1;
+function openShop(){ shopOpen = true; confirmIdx = -1; $('mainPanel').style.display = 'none'; $('shopPanel').style.display = ''; $('shopMsg').textContent = 'Collect coins on your runs to buy new skins.'; buildShop(); }
+function closeShop(){ shopOpen = false; $('shopPanel').style.display = 'none'; $('mainPanel').style.display = ''; buildPicker(); }
+function buildShop(){
+  $('bankLine').textContent = `🪙 ${bank.toLocaleString()} coins`;
+  for (const [id, forSale] of [['buyGrid', true], ['ftGrid', false]]){
+    const box = $(id); box.innerHTML = '';
+    CHARS.forEach((ch, i) => {
+      if ((ch.price != null) !== forSale) return;
+      const open = isUnlocked(i), afford = forSale && bank >= ch.price, b = document.createElement('button');
+      b.className = 'card' + (i === charIdx ? ' sel' : '') + (open ? '' : ' locked') + (i === confirmIdx ? ' confirm' : '') + (newUnlocks.includes(ch.name) ? ' fresh' : '');
+      b.appendChild(charCanvas(ch));
+      const req = open ? (i === charIdx ? 'Selected' : 'Tap to use')
+        : forSale ? (i === confirmIdx ? `Buy? 🪙${ch.price}` : `🪙 ${ch.price}`) : `🔒 ${ch.ft.toLocaleString()} ft`;
+      b.insertAdjacentHTML('beforeend', `<span class="nm">${ch.name}</span><span class="req${!open && afford ? ' can' : ''}">${req}</span>`);
+      b.addEventListener('click', e => { e.stopPropagation(); tapSkin(i, b); });
+      box.appendChild(b);
+    });
+  }
+}
+function tapSkin(i, el){
+  const ch = CHARS[i];
+  if (isUnlocked(i)){ charIdx = i; confirmIdx = -1; saveProgress(); buildPicker(); return; }
+  if (ch.price == null){ $('shopMsg').textContent = `Reach ${ch.ft.toLocaleString()} ft in one run to unlock ${ch.name}.`; el.classList.add('nope'); return; }
+  if (bank < ch.price){
+    $('shopMsg').textContent = `You need 🪙 ${(ch.price - bank).toLocaleString()} more coins for ${ch.name}.`;
+    el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope'); return;
+  }
+  if (confirmIdx !== i){ confirmIdx = i; $('shopMsg').textContent = `Tap ${ch.name} again to buy it for 🪙 ${ch.price}.`; buildShop(); return; }
+  ensureAudio(); bank -= ch.price; owned.add(ch.name); charIdx = i; confirmIdx = -1;
+  saveBank(); saveProgress(); sfx.unlock();
+  $('shopMsg').textContent = `You bought ${ch.name}! 🎉 It's now your skin.`;
+  buildPicker();
 }
 function cycleChar(dir){
   for (let k = 1; k <= CHARS.length; k++){
-    const i = (charIdx + dir*k + CHARS.length*k) % CHARS.length;
+    const i = ((charIdx + dir*k) % CHARS.length + CHARS.length) % CHARS.length;
     if (isUnlocked(i)){ charIdx = i; break; }
   }
   saveProgress(); buildPicker();
@@ -1034,6 +1160,7 @@ function gameOver(){
   showOverlay(pl.deathReason.toUpperCase(), pl.newBest ? 'New best score! 🎉' : 'Give it another go.',
     `<div class="row"><span>Distance</span><span>${ft.toLocaleString()} ft</span></div>
      <div class="row"><span>Coins</span><span>${coinCount} × 15</span></div>
+     <div class="row"><span>Coin bank</span><span>+${coinCount} → 🪙 ${bank.toLocaleString()}</span></div>
      <div class="row"><span>Monsters stomped</span><span>${stomps} × 25</span></div>
      <div class="row"><span>Power-ups grabbed</span><span>${pwCount}</span></div>
      <div class="row"><span>Level reached</span><span>${level}</span></div>
@@ -1042,13 +1169,14 @@ function gameOver(){
     (newUnlocks.length ? `<div class="row"><span>Unlocked</span><span class="new">${newUnlocks.join(', ')} ✨</span></div>` : ''), 'Play again');
 }
 
-function press(){ ensureAudio(); if (state === 'play'){ pl.buffer = 0.12; pl.held = true; } }
+function press(){ ensureAudio(); if (state === 'play'){ pl.buffer = 0.16; pl.held = true; } }
 function release(){ if (state === 'play' && pl.held){ pl.held = false; if (pw.jet > 0) return; { const c = CUT*jumpMul(spaceAt(pl.x)); if (pl.vy < c) pl.vy = c; } } }
 
 addEventListener('keydown', e => {
   const jumpKey = e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW';
   if (jumpKey) e.preventDefault();
   if (e.repeat) return;
+  if (shopOpen){ if (jumpKey || e.code === 'Escape') closeShop(); return; }
   if (jumpKey){
     if (state === 'play') press();
     else if (state === 'menu' || state === 'over' || state === 'pause') start();
@@ -1062,6 +1190,10 @@ cv.addEventListener('pointerdown', e => { e.preventDefault(); press(); });
 addEventListener('pointerup', release);
 addEventListener('pointercancel', release);
 $('play').addEventListener('click', start);
+$('shopBtn').addEventListener('click', e => { e.stopPropagation(); openShop(); });
+$('shopBack').addEventListener('click', e => { e.stopPropagation(); closeShop(); });
+$('prevSkin').addEventListener('click', e => { e.stopPropagation(); cycleChar(-1); });
+$('nextSkin').addEventListener('click', e => { e.stopPropagation(); cycleChar(1); });
 $('pauseBtn').addEventListener('click', e => { e.stopPropagation(); state === 'play' ? pause() : state === 'pause' && start(); });
 function toggleMute(){ muted = !muted; try { localStorage.setItem('skydash_muted', muted ? '1' : '0'); } catch(e) {} setMuteIcon(); }
 $('muteBtn').addEventListener('click', e => { e.stopPropagation(); toggleMute(); });

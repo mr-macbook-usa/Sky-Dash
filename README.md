@@ -12,7 +12,7 @@ Open `index.html` in any modern browser — no build step or server needed.
 - **Jump again in mid-air** — double-jump
 - **P / Esc** — pause
 - **M** — mute
-- **← / →** — pick a character (menu and game-over screens)
+- **← / →** — switch between the skins you own (menu and game-over screens)
 
 ## Features
 
@@ -26,9 +26,9 @@ Open `index.html` in any modern browser — no build step or server needed.
   | Common (55%) | 🧲 Coin Magnet | pulls nearby coins to you for 9 s |
   | Rare (30%) | 🛡️ Shield | blocks one hit, or bounces you back out of a pit (up to 15 s) |
   | Epic (12%) | ⭐ Super Star | 6 s of invincibility, smashing monsters you touch |
-  | **ULTRA RARE (3%)** | 🚀 **Jetpack** | 7 s of flight: hold jump to fly, invincible, built-in coin magnet, extra speed. When the fuel runs out you get a shield for a safe landing |
+  | **ULTRA RARE (3%)** | 🚀 **Jetpack** | flies you automatically up to the next layer of the atmosphere: invincible, coins fly to you. You drop back in with a shield for a safe landing |
 
-  The jetpack is about 1 in every 400 platforms, so most runs won't see one.
+  The jetpack is about 1 in every 250 platforms, so most runs won't see one.
 - Little spiky balls sit on platforms (and roll back and forth later on)
 - Coins (worth 15 points each) and a saved best score
 - New level every 1,000 ft, climbing through the real layers of the atmosphere (sped up). The HUD shows your real-world altitude:
@@ -46,7 +46,22 @@ Open `index.html` in any modern browser — no build step or server needed.
   | 8,000 ft+ | Deep space | | the Moon |
 
   The sky darkens smoothly as you climb, and gravity eases off gradually from cruising altitude (100%) to space (55%), so jumps get floatier. (Real gravity only drops about 3% by 100 km. Astronauts float because they're in orbit, not because gravity is gone. The game exaggerates it for fun.)
-- Unlockable characters, earned by the furthest distance you've ever reached:
+- **Skin shop.** Every coin you collect goes into a coin bank that's saved between runs. Spend it on skins in the shop. Skins you don't own yet show their real colours, faded:
+
+  | Skin | Price |
+  |------|-------|
+  | Mochi | 40 |
+  | Cactus | 80 |
+  | Penguin | 120 |
+  | Frog | 160 |
+  | Tiger | 220 |
+  | Panda | 300 |
+  | Astro | 400 |
+  | Magma | 500 |
+  | Galaxy | 650 |
+  | Prism (animated rainbow) | 900 |
+
+- Distance skins, earned by the furthest distance you've ever reached:
 
   | Character | Unlocks at |
   |-----------|-----------|
