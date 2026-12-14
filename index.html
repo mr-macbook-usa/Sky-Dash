@@ -178,6 +178,10 @@
 
 <script>
 (() => {
+// Firebase project settings for real handle + password accounts on the web version (e.g. GitHub Pages).
+// These values are meant to be public: Firebase's security rules, not secrecy, protect the data.
+// Leave as null to skip Firebase (the game then saves on the device, or to your claude.ai account on claude.ai).
+const FIREBASE_CONFIG = null;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const H = 540;
 let W = 960, scale = 1, viewTop = 0, dpr = 1;
@@ -613,7 +617,7 @@ async function renderLb(){
     const g = document.createElement('li'); g.className = 'gap'; g.textContent = '⋯ you are #' + (mine + 1) + ' ⋯'; items.push(g);
   }
   list.replaceChildren(...items);
-  if (!myId){ note.textContent = curPid ? 'You can see the boards, but your account here has no player id, so you can\'t post.' : ''; tg.style.display = 'none'; return; }
+  if (!myId){ note.textContent = fbMode ? 'Log in to post your scores.' : curPid ? 'You can see the boards, but your account here has no player id, so you can\'t post.' : ''; tg.style.display = 'none'; return; }
   note.textContent = lbErr || (lbOn ? (curProf() && curProf().handle ? 'Your handle and records are shown here to everyone who can open this game.' : 'Your claude.ai name and records are shown here to everyone who can open this game. Set a handle (✏️ Edit player) to show that instead.')
                                      : 'You\'re hidden from the leaderboards. Your records are still saved to your account.');
   tg.style.display = lbRef ? '' : 'none';
@@ -775,11 +779,17 @@ function closePf(){
 }
 function renderWho(){
   const w = $('whoName'); if (!w) return;
-  const P = curProf();
+  const P = curProf(), b = $('pfBtn');
+  if (fbMode){
+    w.textContent = fbUser ? '👤 ' + shownHandle(P) : '👤 Guest';
+    if (b) b.textContent = fbUser ? 'Account / Sign out' : 'Log in / Create account';
+    return;
+  }
   w.textContent = P ? '👤 ' + shownHandle(P) + (P.hash ? ' 🔒' : '') : '';
 }
 function renderPf(){
   if (!pfOpen) return;
+  if (fbMode){ renderFb(); return; }
   const note = pfNote;
   const body = $('pfBody'), msg = $('pfMsg'), title = $('pfTitle');
   const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); Object.assign(e, props); e.append(...kids); return e; };
@@ -894,9 +904,155 @@ function pinProblem(a, b){
   if (a !== b) return 'The two PINs don\'t match.';
   return '';
 }
+// ---------- Firebase accounts (the web version, e.g. on GitHub Pages) ----------
+// Outside claude.ai the game can use real accounts: a handle + password, checked by Firebase.
+// The handle is turned into a sign-in name Firebase understands (kai -> kai@sky-dash.example);
+// no real email is ever used. Saves go to Firestore at the same paths as on claude.ai.
+let fbMode = false, fbAuth = null, fbUser = null, fbBusy = false;
+const FB_VER = '10.14.1';
+const handleEmail = h => h.toLowerCase() + '@sky-dash.example';
+const okFbHandle = h => /^[A-Za-z0-9_.\-]{3,16}$/.test(h);
+function loadScript(src){
+  return new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fail; document.head.append(s); });
+}
+// Firestore, shaped like claude.ai's db so the rest of the game uses it unchanged
+function fsAdapter(fs){
+  const opts = {includeMetadataChanges: true};
+  const wrapDoc = r => ({
+    get: () => r.get({source: 'server'}).catch(() => r.get()),
+    set: d => r.set(d), update: d => r.update(d), delete: () => r.delete(),
+    onSnapshot: (n, e) => r.onSnapshot(opts, n, e),
+  });
+  const wrapQ = (q, col) => ({ limit: k => wrapQ(q.limit(k)), onSnapshot: (n, e) => q.onSnapshot(opts, n, e), doc: id => wrapDoc(col.doc(id)) });
+  return { doc: p => wrapDoc(fs.doc(p)), collection: p => { const c = fs.collection(p); return wrapQ(c, c); } };
+}
+async function fbInit(){
+  fbMode = true;
+  setAcct('☁️ Connecting…', false);
+  try {
+    if (!window.firebase){
+      const base = 'https://www.gstatic.com/firebasejs/' + FB_VER + '/';
+      await loadScript(base + 'firebase-app-compat.js');
+      await Promise.all([loadScript(base + 'firebase-auth-compat.js'), loadScript(base + 'firebase-firestore-compat.js')]);
+    }
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    fbAuth = firebase.auth();
+    cloudDb = fsAdapter(firebase.firestore());
+  } catch(e){
+    fbMode = false; setAcct('⚠️ Couldn\'t reach the login server · saving on this device', false); return;
+  }
+  lbSubscribe(cloudDb);
+  let first = true;
+  fbAuth.onAuthStateChanged(u => {
+    if (u) fbSignedIn(u);
+    else { fbSignedOut(); if (first && !pfOpen) openPf('pick'); }   // show Log in / Create account once on arrival
+    first = false;
+  });
+}
+function fbSignedIn(u){
+  fbUser = u;
+  let ownerId = null; try { ownerId = localStorage.getItem('skydash_uid'); } catch(e) {}
+  if (ownerId && ownerId !== u.uid) clearLocal();                    // someone else's copy on this device
+  try { localStorage.setItem('skydash_uid', u.uid); } catch(e) {}
+  const handle = u.displayName || (u.email || '').split('@')[0];
+  profs = {list:[{pid:'main', handle:cleanHandle(handle), salt:'', hash:'', del:false, t:0}], cur:'main'}; curPid = 'main';
+  cloudUid = u.uid; lbRef = cloudDb.doc('leaderboard/' + u.uid); lbMine = null;
+  loadLocal(); refreshMyId(); cloudAttach();
+  if (pfOpen){ pfOpen = false; $('pfPanel').style.display = 'none'; $('mainPanel').style.display = ''; }
+  if (state !== 'play') buildPicker();
+}
+function fbSignedOut(){
+  fbUser = null; cloudUid = null; lbRef = null; lbMine = null;
+  profs = {list:[{pid:'main', handle:'', salt:'', hash:'', del:false, t:0}], cur:'main'}; curPid = 'main';
+  refreshMyId(); cloudAttach();
+  setAcct('📱 Guest · progress saved on this device · log in to save it to your account', false);
+  if (state !== 'play') buildPicker();
+}
+async function fbSignOut(){
+  for (let i = 0; i < 50 && (cloudBusy || lbBusy); i++) await new Promise(r => setTimeout(r, 100));   // let the last save finish
+  try { localStorage.removeItem('skydash_uid'); } catch(e) {}
+  clearLocal();                                    // the next person on this device starts clean
+  await fbAuth.signOut();
+  openPf('pick', null, 'Signed out. Your progress is saved to your account.');
+}
+const fbErr = e => ({
+  'auth/email-already-in-use': 'That handle is taken. Pick another one.',
+  'auth/invalid-credential': 'Handle or password is wrong.', 'auth/wrong-password': 'Handle or password is wrong.',
+  'auth/user-not-found': 'Handle or password is wrong.', 'auth/invalid-login-credentials': 'Handle or password is wrong.',
+  'auth/weak-password': 'Passwords need at least 6 characters.', 'auth/too-many-requests': 'Too many tries. Wait a little and try again.',
+  'auth/network-request-failed': 'Can\'t reach the login server. Check your connection.',
+  'auth/operation-not-allowed': 'Logins aren\'t switched on in Firebase yet (Authentication → Email/Password).',
+})[e && e.code] || 'Something went wrong: ' + ((e && e.code) || 'unknown error');
+function renderFb(){
+  const body = $('pfBody'), msg = $('pfMsg'), title = $('pfTitle'), note = pfNote;
+  const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); Object.assign(e, props); e.append(...kids); return e; };
+  const btn = (text, cls, fn) => { const b = el('button', {className:'shopbtn ' + (cls || ''), textContent:text, type:'button'}); b.addEventListener('click', e => { e.stopPropagation(); fn(); }); return b; };
+  const input = (label, props) => [el('label', {textContent:label, htmlFor:props.id}), el('input', props)];
+  const onEnter = (inp, fn) => inp.addEventListener('keydown', e => { if (e.key === 'Enter') fn(); });
+  const err = el('div', {id:'pfErr'});
+  const busy = async (fn) => { if (fbBusy) return; fbBusy = true; err.textContent = 'Working…'; try { await fn(); } catch(e){ err.textContent = fbErr(e); } fbBusy = false; };
+  body.replaceChildren();
+  if (pfMode === 'login'){
+    title.textContent = 'LOG IN'; msg.textContent = 'Log in to your Sky Dash account. It works on any device.';
+    const [l1, h] = input('Handle', {id:'pfHandle', maxLength:16, autocomplete:'username'});
+    const [l2, pw] = input('Password', {id:'pfPw', type:'password', autocomplete:'current-password'});
+    const go = () => busy(async () => {
+      const handle = h.value.trim();
+      if (!okFbHandle(handle)){ err.textContent = 'Type your handle (3–16 letters, numbers, _ . -).'; return; }
+      await fbAuth.signInWithEmailAndPassword(handleEmail(handle), pw.value);
+    });
+    [h, pw].forEach(i => onEnter(i, go));
+    body.append(l1, h, l2, pw, btn('Log in', '', go), btn('Back', 'ghost', () => openPf('pick')), err);
+    setTimeout(() => h.focus(), 0);
+  } else if (pfMode === 'new'){
+    title.textContent = 'CREATE ACCOUNT'; msg.textContent = 'Your handle is your login name and shows on the leaderboards.';
+    const [l1, h] = input('Handle (3–16 letters, numbers, _ . -)', {id:'pfHandle', maxLength:16, autocomplete:'username'});
+    const [l2, p1] = input('Password (at least 6 characters)', {id:'pfPw1', type:'password', autocomplete:'new-password'});
+    const [l3, p2] = input('Type the password again', {id:'pfPw2', type:'password', autocomplete:'new-password'});
+    const go = () => busy(async () => {
+      const handle = h.value.trim();
+      if (!okFbHandle(handle)){ err.textContent = 'Handles are 3–16 letters, numbers, _ . or - (no spaces).'; return; }
+      if (p1.value.length < 6){ err.textContent = 'Passwords need at least 6 characters.'; return; }
+      if (p1.value !== p2.value){ err.textContent = 'The two passwords don\'t match.'; return; }
+      const cred = await fbAuth.createUserWithEmailAndPassword(handleEmail(handle), p1.value);
+      await cred.user.updateProfile({displayName: handle});
+      fbSignedIn(cred.user);                        // again, now with the handle's capital letters
+    });
+    [h, p1, p2].forEach(i => onEnter(i, go));
+    body.append(l1, h, l2, p1, l3, p2, btn('Create account', '', go), btn('Back', 'ghost', () => openPf('pick')), err);
+    setTimeout(() => h.focus(), 0);
+  } else if (pfMode === 'edit' && fbUser){
+    title.textContent = 'CHANGE PASSWORD'; msg.textContent = note || 'Logged in as ' + shownHandle(curProf()) + '.';
+    const [l1, cur] = input('Current password', {id:'pfOld', type:'password', autocomplete:'current-password'});
+    const [l2, p1] = input('New password (at least 6 characters)', {id:'pfPw1', type:'password', autocomplete:'new-password'});
+    const [l3, p2] = input('Type the new password again', {id:'pfPw2', type:'password', autocomplete:'new-password'});
+    const go = () => busy(async () => {
+      if (p1.value.length < 6){ err.textContent = 'Passwords need at least 6 characters.'; return; }
+      if (p1.value !== p2.value){ err.textContent = 'The two passwords don\'t match.'; return; }
+      await fbUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(fbUser.email, cur.value));
+      await fbUser.updatePassword(p1.value);
+      openPf('edit', null, 'Password changed.');
+    });
+    [cur, p1, p2].forEach(i => onEnter(i, go));
+    body.append(l1, cur, l2, p1, l3, p2, btn('Change password', '', go), btn('Back', 'ghost', () => openPf('pick')), err);
+  } else {
+    title.textContent = fbUser ? 'YOUR ACCOUNT' : 'WELCOME!';
+    if (fbUser){
+      msg.textContent = note || 'Logged in as ' + shownHandle(curProf()) + '. Your progress is saved to your account.';
+      body.append(btn('🔑 Change password', 'ghost', () => openPf('edit')), btn('🚪 Sign out', 'danger', () => busy(fbSignOut)), btn('Back', 'ghost', closePf), err);
+    } else {
+      msg.textContent = note || 'Log in to save your progress to your account and play on any device, or play as a guest.';
+      body.append(btn('🔑 Log in', '', () => openPf('login')), btn('+ Create account', '', () => openPf('new')),
+                  btn('Play as guest', 'ghost', () => { pfOpen = false; $('pfPanel').style.display = 'none'; $('mainPanel').style.display = ''; buildPicker(); }), err);
+    }
+  }
+}
 async function cloudInit(){
   if (!window.claude || !window.claude.use){
-    if (document.readyState !== 'complete') window.addEventListener('load', () => { if (window.claude && window.claude.use) cloudInit(); }, {once:true});
+    // not on claude.ai: use Firebase accounts if this copy has a Firebase project, otherwise play on this device
+    const notClaude = () => { if (FIREBASE_CONFIG) fbInit(); };
+    if (document.readyState !== 'complete') window.addEventListener('load', () => { if (window.claude && window.claude.use) cloudInit(); else notClaude(); }, {once:true});
+    else notClaude();
     return;
   }
   setAcct('☁️ Connecting to your account…', false);

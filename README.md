@@ -130,3 +130,15 @@ Several people can share one device (and one claude.ai account) with their own p
 - Your existing progress becomes **Player 1**. Give it a handle in Edit; until then the boards show your claude.ai name.
 
 The PIN is a light lock for people sharing a device, not bank-grade security: the game runs entirely in the browser with no server of its own. PINs are stored only as salted hashes in the account's private save, never as typed. Don't reuse a real password as your PIN. Players live inside the claude.ai account that created them; to reach a different claude.ai account's players, switch claude.ai accounts as described above.
+
+## Real accounts on the web version (Firebase)
+
+Outside claude.ai (for example on GitHub Pages) the game can use real accounts: players **create an account** or **log in** with a handle and password from any device, and **sign out** from the account screen. Passwords are checked by Firebase Authentication. The game never sees or stores them. Saves and leaderboards live in Cloud Firestore. Without a Firebase project the web version still works, saving on the device only.
+
+Setup (one time):
+
+1. Create a project at console.firebase.google.com (Google Analytics not needed).
+2. **Build → Authentication → Get started → Sign-in method → Email/Password → Enable.** Handles are turned into sign-in names like `kai@sky-dash.example`; no real email is used, so there is no "forgot password" email.
+3. **Build → Firestore Database → Create database** (production mode), then paste the contents of [`firestore.rules`](firestore.rules) into the **Rules** tab and **Publish**.
+4. **Project settings → Your apps → Web (`</>`)**: register an app and copy its `firebaseConfig` values into `FIREBASE_CONFIG` near the top of the script in `index.html`. These values are meant to be public; the rules protect the data.
+5. Host it: GitHub repo **Settings → Pages → Deploy from a branch**, pick the branch and `/ (root)`. The game appears at `https://<user>.github.io/Sky-Dash/`.

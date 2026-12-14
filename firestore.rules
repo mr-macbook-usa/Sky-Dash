@@ -1,0 +1,21 @@
+rules_version = '2';
+// Security rules for Sky Dash's Firebase accounts.
+// Paste these into Firebase console → Firestore Database → Rules, then press Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Each player's private save: only that player can read or change it.
+    match /data/users/{uid}/{doc} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    // Leaderboards: anyone can read them; each player can only write their own entry.
+    match /leaderboard/{uid} {
+      allow read: if true;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['players'])
+        && request.resource.data.players.keys().hasOnly(['main'])
+        && request.resource.data.players.main.handle is string
+        && request.resource.data.players.main.handle.size() <= 16;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
