@@ -21,14 +21,19 @@ Open `index.html` in any modern browser — no build step or server needed.
 - Monsters: red horned walkers patrol platforms and purple bats hover at jump height. Dodge them, or land on top to stomp them for +25 points
 - Glowing power-ups float above platforms. Hop to grab them. Rarer ones are rarer for a reason:
 
-  | Rarity | Power-up | What it does |
-  |---|---|---|
-  | Common (55%) | 🧲 Coin Magnet | pulls nearby coins to you for 9 s |
-  | Rare (30%) | 🛡️ Shield | blocks one hit, or bounces you back out of a pit (up to 15 s) |
-  | Epic (12%) | ⭐ Super Star | 6 s of invincibility, smashing monsters you touch |
-  | **ULTRA RARE (3%)** | 🚀 **Jetpack** | flies you automatically up to the next layer of the atmosphere: invincible, coins fly to you. You drop back in with a shield for a safe landing |
+  | Rarity | Power-up | Drop chance | What it does |
+  |---|---|---|---|
+  | Common | 🧲 Coin Magnet | 16.5% | pulls nearby coins to you for 9 s |
+  | Common | 🪙 Double Coins | 14.5% | every coin counts twice for 12 s |
+  | Common | ⬆️ Super Jump | 12.6% | jumps go much higher for 10 s |
+  | Rare | 🛡️ Shield | 17.5% | blocks one hit, or bounces you back out of a pit |
+  | Rare | ⏱️ Slow-Mo | 11.6% | slows time for about 9 s |
+  | Rare | 🔽 Shrink | 9.7% | tiny you, tiny hitbox, for 9 s |
+  | Epic | ⭐ Super Star | 6.8% | 6 s of invincibility, smashing monsters you touch |
+  | Epic | 💰 Gold Rush | 4.9% | a shower of 40 coins ahead of you |
+  | **ULTRA RARE** | 🚀 **Jetpack** | **3%** (10% wearing Sky Emperor) | flies you automatically up to the next layer of the atmosphere: invincible, coins fly to you. You drop back in with a shield |
 
-  The jetpack is about 1 in every 250 platforms, so most runs won't see one.
+  The jetpack drops about 1 time in 33 power-ups (1 in 10 with the Sky Emperor skin).
 - Little spiky balls sit on platforms (and roll back and forth later on)
 - Coins (worth 15 points each) and a saved best score
 - New level every 1,000 ft, climbing through the real layers of the atmosphere (sped up). The HUD shows your real-world altitude:
@@ -60,6 +65,23 @@ Open `index.html` in any modern browser — no build step or server needed.
   | Magma | 500 |
   | Galaxy | 650 |
   | Prism (animated rainbow) | 900 |
+
+- **100 collection skins**, priced from 🪙 10,000 to 🪙 1,000,000 in steps of 10,000, in ten collections of ten:
+
+  | Collection | Price range | Skins |
+  |---|---|---|
+  | Fruit Stand | 10K–100K | Cherry, Lemon, Lime, Grape, Peach, Blueberry, Mango, Plum, Kiwi, Melon |
+  | Kitty Club | 110K–200K | Tabby, Snowball, Midnight, Ginger, Smokey, Calico, Lilac, Minty, Cocoa, Biscuit |
+  | Bunny Hop | 210K–300K | Cotton, Clover, Honey, Dusk, Rosy, Bluebell, Mocha, Frosty, Shadow Bun, Sunbeam |
+  | Cool Crew | 310K–400K | Surfer, Skater, DJ, Rockstar, Breezy, Boss, Chill, Hype, Vibe, Shades |
+  | Planet Parade | 410K–500K | Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune, Pluto, Luna, Sol |
+  | Elementals | 510K–600K | Ember, Frostbite, Toxic, Voltage, Abyss, Venom, Inferno, Tide, Quake, Plasma |
+  | Metal Works | 610K–700K | Copper, Bronze, Iron, Steel, Silver, Cobalt, Titanium, Chrome, Gold, Platinum |
+  | Gem Vault | 710K–800K | Amethyst, Topaz, Garnet, Peridot, Aquamarine, Sapphire, Emerald, Ruby, Opal, Diamond |
+  | Mythic Beasts | 810K–900K | Imp, Angel, Gremlin, Griffin, Pegasus, Kraken, Yeti, Minotaur, Pixie, Djinn |
+  | Legends | 910K–1M | Phoenix, Dragon, Unicorn, Titan, Nebula, Aurora, Eclipse, Celestial, Infinity, **Sky Emperor** |
+
+  **Sky Emperor** (🪙 1,000,000) has a perk: while you wear it, 10% of power-up drops are jetpacks instead of 3%.
 
 - Distance skins, earned by the furthest distance you've ever reached:
 

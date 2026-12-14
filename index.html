@@ -49,6 +49,9 @@
   .shopbtn:active{transform:translateY(3px);box-shadow:0 1px 0 #1f4fa8}
   #shopPanel h1{color:#2f6fe0}
   #shopPanel h2{margin:14px 0 6px;font-size:15px;color:#1d2340;text-align:left}
+  .card .perk{font-size:10px;font-weight:700;color:#b45cff}
+  #shopPanel h2 .rng{font-weight:500;color:#8a90aa;font-size:13px}
+  #skinPerk{font-size:13px;font-weight:700;color:#b45cff;min-height:16px;margin-top:2px}
   #bankLine{font-size:20px;font-weight:700;color:#1d2340;margin:4px 0}
   #shopMsg{min-height:20px;font-size:14px}
   .card.fresh{animation:pop .6s ease 2}
@@ -77,8 +80,7 @@
     <h1>SKIN SHOP</h1>
     <div id="bankLine"></div>
     <p id="shopMsg">Collect coins on your runs to buy new skins.</p>
-    <h2>Buy with coins</h2><div id="buyGrid" class="chars"></div>
-    <h2>Earn by reaching a distance</h2><div id="ftGrid" class="chars"></div>
+    <div id="shopList"></div>
     <button id="shopBack" class="shopbtn" style="background:#ff8a00;box-shadow:0 4px 0 #c26500">Back</button>
   </div>
   <div class="panel" id="mainPanel">
@@ -87,10 +89,11 @@
     <div id="stats"></div>
     <div id="charsWrap">
       <div id="skinRow"><button class="arrow" id="prevSkin" aria-label="Previous skin">◀</button><canvas id="skinPrev" width="88" height="104"></canvas><span class="nm" id="skinName"></span><button class="arrow" id="nextSkin" aria-label="Next skin">▶</button></div>
+      <div id="skinPerk"></div>
       <button class="shopbtn" id="shopBtn">🛍 Skin shop · 🪙 <span id="bankA">0</span></button>
     </div>
     <button id="play">Play</button>
-    <p class="hint"><kbd>Space</kbd> / <kbd>↑</kbd> / tap to jump · jump again in mid-air to double-jump · hold for higher jumps · dodge monsters and spiky balls, or stomp monsters from above · grab glowing power-ups (the ULTRA RARE jetpack flies you up a whole layer!) · coins go to your bank for the skin shop · <kbd>P</kbd> pause · <kbd>←</kbd><kbd>→</kbd> switch skin</p>
+    <p class="hint"><kbd>Space</kbd> / <kbd>↑</kbd> / tap to jump · jump again in mid-air to double-jump · hold for higher jumps · dodge monsters and spiky balls, or stomp monsters from above · grab glowing power-ups (10 kinds · the ULTRA RARE jetpack flies you up a whole layer!) · coins go to your bank for the skin shop · <kbd>P</kbd> pause · <kbd>←</kbd><kbd>→</kbd> switch skin</p>
   </div>
 </div>
 
@@ -176,6 +179,54 @@ const CHARS = [
   {name:'Galaxy',  price:650, body:'#2a1650', acc:'galaxy',  color:'#ff8fe0', trail:'170,120,255'},
   {name:'Prism',   price:900, body:'#ff5e5e', acc:'rainbow', color:'#ffffff', trail:'255,255,255'},
 ];
+// ---- 100 collection skins, priced 10,000 → 1,000,000 coins in steps of 10,000 ----
+// each entry: [name, body colour, {overrides}]; a collection sets the shared style
+const COLLECTIONS = [
+  {name:'Fruit Stand', acc:'leaf', color:'#3f9e5a', items:[
+    ['Cherry','#e63946'],['Lemon','#ffe14d'],['Lime','#9be15d'],['Grape','#8e5bd9'],['Peach','#ffb38a'],
+    ['Blueberry','#4a6fe3'],['Mango','#ffb000'],['Plum','#7a2e6b'],['Kiwi','#8bbf3f'],['Melon','#ff7b7b']]},
+  {name:'Kitty Club', acc:'ears', color:'#ff9fb8', items:[
+    ['Tabby','#f2a65a'],['Snowball','#f4f4f4'],['Midnight','#2b2d42'],['Ginger','#ff8c42'],['Smokey','#8d99ae'],
+    ['Calico','#f6d6a8',{acc:['ears','spots'], color:'#ff8c42'}],['Lilac','#c8a2c8'],['Minty','#98e2c6'],['Cocoa','#7b4b2a'],['Biscuit','#e8c07d']]},
+  {name:'Bunny Hop', acc:'bunny', color:'#ffb3c7', items:[
+    ['Cotton','#ffffff'],['Clover','#a8e6a1'],['Honey','#f6c453'],['Dusk','#6c5b9e'],['Rosy','#ff8fab'],
+    ['Bluebell','#8ecae6'],['Mocha','#a47551'],['Frosty','#dff3ff'],['Shadow Bun','#3a3a4a'],['Sunbeam','#ffd23f']]},
+  {name:'Cool Crew', acc:'visor', color:'#1d2340', noEyes:true, items:[
+    ['Surfer','#3fb6ff'],['Skater','#ff6b6b'],['DJ','#a855f7'],['Rockstar','#4b5563'],['Breezy','#5eead4'],
+    ['Boss','#facc15'],['Chill','#93c5fd'],['Hype','#fb923c'],['Vibe','#f472b6'],['Shades','#a3e635']]},
+  {name:'Planet Parade', acc:'spots', color:'rgba(0,0,0,.18)', items:[
+    ['Mercury','#b5a89a'],['Venus','#e8c07d',{acc:'bands', color:'#c99a50'}],['Mars','#d1495b'],['Jupiter','#d9a066',{acc:'bands', color:'#a86b3c'}],
+    ['Saturn','#e9d29c',{acc:'ring', color:'#c9a96e'}],['Uranus','#7fdbda',{acc:'ring', color:'#bff3f2'}],['Neptune','#3f6fd8',{acc:'bands', color:'#2c4fa8'}],
+    ['Pluto','#c9b8a8'],['Luna','#d8d8d2'],['Sol','#ffb000',{acc:'flame', color:'#ff5e3a'}]]},
+  {name:'Elementals', acc:'cracks', items:[
+    ['Ember','#3b1d1d',{color:'#ff7a1a'}],['Frostbite','#1d2b3b',{color:'#8fe3ff'}],['Toxic','#1f2b1a',{color:'#9cff57'}],['Voltage','#1d1d2b',{color:'#ffe14d', acc:['cracks','bolt']}],
+    ['Abyss','#0d1b2a',{color:'#3fa9ff'}],['Venom','#2b1a2b',{color:'#d65cff'}],['Inferno','#2b0f0f',{color:'#ff3b3b', acc:['cracks','flame']}],['Tide','#10283b',{color:'#4fd1c5'}],
+    ['Quake','#2b241a',{color:'#d9a066'}],['Plasma','#1a1030',{color:'#ff5edb'}]]},
+  {name:'Metal Works', acc:'none', fill:'metal', items:[
+    ['Copper','#c77b4a'],['Bronze','#b08d57'],['Iron','#8a8f98'],['Steel','#a7b1bd'],['Silver','#d4d8de'],
+    ['Cobalt','#3d5fbf'],['Titanium','#9aa5b1',{acc:'antenna', color:'#4fd1c5'}],['Chrome','#e6ebf0'],['Gold','#f2c230'],['Platinum','#e5e4e2',{acc:'halo', color:'#ffffff'}]]},
+  {name:'Gem Vault', acc:'none', fill:'gem', items:[
+    ['Amethyst','#9966cc'],['Topaz','#ffc87c'],['Garnet','#9b111e'],['Peridot','#b4c424'],['Aquamarine','#7fffd4'],
+    ['Sapphire','#0f52ba'],['Emerald','#50c878'],['Ruby','#e0115f'],['Opal','#a8c3bc',{fill:'rainbow'}],['Diamond','#b9f2ff',{acc:'crown', color:'#ffffff'}]]},
+  {name:'Mythic Beasts', acc:'horns', color:'#fff3d6', items:[
+    ['Imp','#ff4d6d'],['Angel','#fff7e6',{acc:['wings','halo'], color:'#ffd23f'}],['Gremlin','#7bd389',{acc:'ears', color:'#ff9fb8'}],['Griffin','#d9a066',{acc:'wings', color:'#f6e3b4'}],
+    ['Pegasus','#f5f5ff',{acc:['wings','unicorn'], color:'#bfe3ff'}],['Kraken','#6b3fa0',{acc:'spots', color:'#c39bff'}],['Yeti','#eaf6ff',{acc:'horns', color:'#c9d2e3'}],['Minotaur','#8b5a2b'],
+    ['Pixie','#9be7ff',{acc:'wings', color:'#ffd6f5'}],['Djinn','#5b8def',{acc:['horns','halo'], color:'#ffd23f'}]]},
+  {name:'Legends', acc:'none', items:[
+    ['Phoenix','#ff6b2b',{acc:['wings','flame'], color:'#ffd23f'}],['Dragon','#2fa860',{fill:'metal', acc:['wings','horns'], color:'#ffe9a8'}],['Unicorn','#ffffff',{acc:'unicorn', color:'#ffd23f'}],
+    ['Titan','#6b7280',{fill:'metal', acc:'crown', color:'#ffd23f'}],['Nebula','#2a1650',{fill:'galaxy', acc:'ring', color:'#ff8fe0'}],['Aurora','#7dffb0',{fill:'rainbow', acc:'wings', color:'#ffffff'}],
+    ['Eclipse','#111111',{fill:'galaxy', acc:'halo', color:'#ffb000'}],['Celestial','#2a1650',{fill:'galaxy', acc:['wings','halo'], color:'#fff3b0'}],['Infinity','#ffffff',{fill:'rainbow', acc:['halo','crown'], color:'#ffd23f'}],
+    ['Sky Emperor','#ffffff',{fill:'rainbow', acc:['wings','crown'], color:'#ffd23f', perk:'jet', perkText:'10% jetpack chance'}]]},
+];
+{
+  let price = 0;
+  for (const col of COLLECTIONS) for (const [name, body, o = {}] of col.items){
+    price += 10000;
+    const ch = {name, price, body, acc: col.acc, color: col.color || '#ffffff', fill: col.fill, noEyes: col.noEyes, group: col.name, ...o};
+    ch.trail = ch.fill === 'rainbow' || ch.fill === 'galaxy' ? '255,255,255' : hex(body).join(',');
+    CHARS.push(ch);
+  }
+}
 let maxFt = 0, charIdx = 0, newUnlocks = [];
 try { maxFt = +localStorage.getItem('skydash_maxft') || 0; charIdx = +localStorage.getItem('skydash_char') || 0; } catch(e) {}
 let bank = 0, owned = new Set();
@@ -194,10 +245,23 @@ const POWERS = {
   magnet:{name:'Coin Magnet', rarity:'COMMON',     color:'#c3cbe0', time:9,  sub:'Pulls nearby coins to you'},
   shield:{name:'Shield',      rarity:'RARE',       color:'#3fa9ff', time:15, sub:'Blocks one hit, or saves you from a fall'},
   star:  {name:'Super Star',  rarity:'EPIC',       color:'#b45cff', time:6,  sub:'Invincible · smash through monsters'},
+  double:{name:'Double Coins', rarity:'COMMON',     color:'#ffd23f', time:12, sub:'Every coin counts twice'},
+  jump:  {name:'Super Jump',  rarity:'COMMON',     color:'#7bd389', time:10, sub:'Jump way higher'},
+  slow:  {name:'Slow-Mo',     rarity:'RARE',       color:'#4fd1c5', time:5,  sub:'Time slows right down'},
+  shrink:{name:'Shrink',      rarity:'RARE',       color:'#ff8fb1', time:9,  sub:'Tiny you · tiny hitbox'},
+  gold:  {name:'Gold Rush',   rarity:'EPIC',       color:'#ffb000', time:0,  sub:'A shower of coins ahead!'},
   jet:   {name:'JETPACK',     rarity:'ULTRA RARE', color:'rainbow', time:7,  sub:'Blasting you up to the next layer of the sky!'},
 };
-const rollPower = () => { const r = Math.random(); return r < 0.03 ? 'jet' : r < 0.15 ? 'star' : r < 0.45 ? 'shield' : 'magnet'; };
-let items = [], pw = {magnet:0, shield:0, star:0, jet:0}, pwBanner = {t:0}, flash = 0, pwCount = 0;
+// drop weights (out of 100). The jetpack is 3%, or 10% while wearing a skin with the jetpack perk.
+const POW_W = {magnet:17, double:15, jump:13, shield:18, slow:12, shrink:10, star:7, gold:5};
+const jetChance = () => CHARS[charIdx].perk === 'jet' ? 0.10 : 0.03;
+function rollPower(){
+  if (Math.random() < jetChance()) return 'jet';
+  const tot = Object.values(POW_W).reduce((a, b) => a + b, 0); let r = Math.random() * tot;
+  for (const [k, wgt] of Object.entries(POW_W)){ r -= wgt; if (r < 0) return k; }
+  return 'magnet';
+}
+let items = [], pw = {magnet:0, shield:0, star:0, jet:0, double:0, jump:0, slow:0, shrink:0}, pwBanner = {t:0}, flash = 0, pwCount = 0;
 const rainbow = (o = 0) => `hsl(${(time*240 + o) % 360},95%,62%)`;
 let best = 0;
 try { best = +localStorage.getItem('skydash_best_ft') || 0; } catch(e) {}
@@ -210,7 +274,7 @@ function reset(){
   plats = [mkPlat(-400, 400, 1400, 'normal')];
   coins = []; parts = []; trail = []; newUnlocks = [];
   pl = {x:0, y:360, w:32, h:40, vy:0, prevY:360, ground:plats[0], jumps:0, inv:0, coyote:0, buffer:0, held:false, sx:1, sy:1, spin:0};
-  camX = pl.x - W*0.28; time = 0; coinCount = 0; stomps = 0; floats = []; items = []; pw = {magnet:0, shield:0, star:0, jet:0}; pwBanner = {t:0}; flash = 0; pwCount = 0; level = 1; shake = 0; banner = {t:0, text:''}; unlockBanner = {t:0};
+  camX = pl.x - W*0.28; time = 0; coinCount = 0; stomps = 0; floats = []; items = []; pw = {magnet:0, shield:0, star:0, jet:0, double:0, jump:0, slow:0, shrink:0}; pwBanner = {t:0}; flash = 0; pwCount = 0; level = 1; shake = 0; banner = {t:0, text:''}; unlockBanner = {t:0};
   theme = LAYERS[0];
   while (lastEnd() < camX + W + 800) genNext();
 }
@@ -316,7 +380,7 @@ const sfx = {
   djump: () => tone('square', 620, 1100, 0.14, 0.07),
   coin:  () => { tone('sine', 988, 988, 0.06, 0.1); tone('sine', 1319, 1319, 0.12, 0.1, 0.06); },
   die:   () => tone('sawtooth', 320, 50, 0.55, 0.12),
-  power: k => { const seq = {magnet:[660, 880], shield:[523, 784, 1047], star:[523, 659, 784, 1047, 1319], jet:[392, 523, 659, 784, 1047, 1319, 1568, 2093]}[k];
+  power: k => { const seq = {magnet:[660, 880], double:[660, 880], jump:[523, 1047], shield:[523, 784, 1047], slow:[784, 523, 392], shrink:[1047, 784, 523], star:[523, 659, 784, 1047, 1319], gold:[784, 988, 1175, 1568, 1976], jet:[392, 523, 659, 784, 1047, 1319, 1568, 2093]}[k];
                 seq.forEach((f, i) => tone(k === 'jet' ? 'square' : 'triangle', f, f, 0.16, k === 'jet' ? 0.07 : 0.1, i*0.07));
                 if (k === 'jet') tone('sawtooth', 120, 900, 0.8, 0.05, 0.1); },
   shieldPop: () => { tone('square', 900, 200, 0.25, 0.08); tone('sine', 300, 80, 0.3, 0.1); },
@@ -340,6 +404,8 @@ function update(dt){
   const sz = spaceAt(pl.x), gm = gravMul(sz), jm = jumpMul(sz);
   pl.inv = Math.max(0, pl.inv - dt); flash = Math.max(0, flash - dt*2.5); if (pwBanner.t > 0) pwBanner.t -= dt;
   for (const k in pw) if (pw[k] > 0 && k !== 'jet') pw[k] -= dt;   // the jetpack's ring tracks flight progress instead
+  const want = pw.shrink > 0 ? 0.65 : 1;
+  if (Math.abs(pl.w - 32*want) > 0.1){ const oh = pl.h; pl.w = 32*want; pl.h = 40*want; pl.y += oh - pl.h; }
   const jet = pw.jet > 0, invincible = jet || pw.star > 0;
 
   // platforms
@@ -379,11 +445,11 @@ function update(dt){
   if (jet) pl.buffer = 0;
   if (pl.buffer > 0){
     if (pl.ground || pl.coyote > 0){
-      pl.vy = JUMP*jm; pl.jumps = 1; pl.ground = null; pl.coyote = 0; pl.buffer = 0;
+      pl.vy = JUMP*jm*(pw.jump > 0 ? 1.22 : 1); pl.jumps = 1; pl.ground = null; pl.coyote = 0; pl.buffer = 0;
       pl.sx = 0.7; pl.sy = 1.35; sfx.jump();
       burst(pl.x + pl.w/2, pl.y + pl.h, 6, 'rgba(255,255,255,.8)', 90, 20, 0.35, 3);
     } else if (pl.jumps < 2){
-      pl.vy = DJUMP*jm; pl.jumps = 2; pl.buffer = 0; pl.spin = 1;
+      pl.vy = DJUMP*jm*(pw.jump > 0 ? 1.22 : 1); pl.jumps = 2; pl.buffer = 0; pl.spin = 1;
       pl.sx = 0.75; pl.sy = 1.3; sfx.djump();
       burst(pl.x + pl.w/2, pl.y + pl.h, 10, '#ffe27a', 160, -40, 0.4, 3);
     }
@@ -486,7 +552,8 @@ function update(dt){
   for (const it of items){
     if (it.got || Math.abs(it.x - (pl.x + pl.w/2)) > 30 || Math.abs(it.y - (pl.y + pl.h/2)) > 34) continue;
     it.got = true; pwCount++;
-    const P = POWERS[it.kind]; pw[it.kind] = P.time; sfx.power(it.kind);
+    const P = POWERS[it.kind]; if (P.time) pw[it.kind] = P.time; sfx.power(it.kind);
+    if (it.kind === 'gold') for (let k = 0; k < 40; k++) coins.push({x: pl.x + 260 + k*48, y: 170 + Math.sin(k*0.45)*55, got:false});
     if (it.kind === 'jet'){                           // fly to the start of the next layer (or the one after, if the next is very close)
       let to = (Math.floor(feet(pl.x) / LEVEL_FT) + 1) * LEVEL_FT;
       if (to - feet(pl.x) < 400) to += LEVEL_FT;
@@ -501,7 +568,7 @@ function update(dt){
   // coins
   for (const c of coins){
     if (!c.got && Math.abs(c.x - (pl.x + pl.w/2)) < 26 && Math.abs(c.y - (pl.y + pl.h/2)) < 30){
-      c.got = true; coinCount++; sfx.coin(); burst(c.x, c.y, 8, '#ffd23f', 120, 60, 0.4, 3);
+      c.got = true; coinCount += pw.double > 0 ? 2 : 1; sfx.coin(); burst(c.x, c.y, 8, '#ffd23f', 120, 60, 0.4, 3);
     }
   }
 
@@ -593,28 +660,83 @@ const roundRect = (x, y, w, h, r) => rrect(ctx, x, y, w, h, r);
 // draws a character centred on (0,0); w/h = body size
 function drawChar(c, ch, w, h, vy, t){
   const r = ch.r ?? 10, top = -h/2, ink = '#1d2340';
-  c.lineJoin = 'round';
-  if (ch.acc === 'ninja'){                           // headband tails flutter behind
-    c.strokeStyle = ch.color; c.lineWidth = 3.5; c.lineCap = 'round';
+  const accs = [].concat(ch.acc), has = a => accs.includes(a);
+  const fillType = ch.fill || (has('rainbow') ? 'rainbow' : has('galaxy') ? 'galaxy' : null);
+  c.lineJoin = 'round'; c.lineCap = 'round';
+
+  // ---- things behind the body ----
+  if (has('ninja')){                                 // headband tails flutter behind
+    c.strokeStyle = ch.color; c.lineWidth = 3.5;
     for (let k = 0; k < 2; k++){
       const wv = Math.sin(t*22 + k*1.4) * 4;
       c.beginPath(); c.moveTo(-w/2 + 2, -3); c.quadraticCurveTo(-w/2 - 9, -6 + wv + k*4, -w/2 - 17, -1 + wv*1.3 + k*7); c.stroke();
     }
   }
+  if (has('wings')){
+    const f = Math.sin(t*12) * 4;
+    c.fillStyle = ch.color; c.strokeStyle = ink; c.lineWidth = 1.6;
+    c.beginPath(); c.moveTo(-w/2 + 3, -6); c.quadraticCurveTo(-w/2 - 20, -20 - f, -w/2 - 17, 2 - f/2);
+    c.quadraticCurveTo(-w/2 - 12, -2, -w/2 - 10, 6); c.quadraticCurveTo(-w/2 - 4, 2, -w/2 + 3, 6); c.closePath(); c.fill(); c.stroke();
+  }
+  if (has('ring')){ c.strokeStyle = ch.color; c.lineWidth = 3.5; c.beginPath(); c.ellipse(0, 4, 27, 7, -0.2, Math.PI, Math.PI*2); c.stroke(); }
+  if (has('ears')){
+    c.fillStyle = ch.body; c.strokeStyle = ink; c.lineWidth = 2;
+    for (const [a, b, d] of [[-13, -8, -3], [4, 10, 15]]){ c.beginPath(); c.moveTo(a, top + 4); c.lineTo(b, top - 8); c.lineTo(d, top + 2); c.closePath(); c.fill(); c.stroke(); }
+    c.fillStyle = ch.color;
+    for (const [a, b, d] of [[-10.5, -8, -5], [6.5, 9.5, 12.5]]){ c.beginPath(); c.moveTo(a, top + 2); c.lineTo(b, top - 4); c.lineTo(d, top + 1); c.closePath(); c.fill(); }
+  }
+  if (has('bunny')){
+    c.fillStyle = ch.body; c.strokeStyle = ink; c.lineWidth = 2;
+    for (const [x, rot] of [[-6, -0.15], [7, 0.2]]){ c.beginPath(); c.ellipse(x, top - 9, 4.5, 12, rot, 0, Math.PI*2); c.fill(); c.stroke(); }
+    c.fillStyle = ch.color;
+    for (const [x, rot] of [[-6, -0.15], [7, 0.2]]){ c.beginPath(); c.ellipse(x, top - 9, 2, 8, rot, 0, Math.PI*2); c.fill(); }
+  }
+  if (has('panda') || has('frog')){                  // ears / eye bumps sit behind the outline
+    c.fillStyle = has('panda') ? ink : ch.body; c.strokeStyle = ink; c.lineWidth = 2;
+    const bumps = has('panda') ? [[-9, top + 2, 5.5], [9, top + 2, 5.5]] : [[4, top + 1, 7], [13, top + 1, 6]];
+    for (const [x, y, rr] of bumps){ c.beginPath(); c.arc(x, y, rr, 0, Math.PI*2); c.fill(); c.stroke(); }
+  }
+
+  // ---- body ----
   c.fillStyle = 'rgba(0,0,0,.18)'; rrect(c, -w/2 + 2, top + 4, w, h, r); c.fill();
   let fill = ch.body;
-  if (ch.acc === 'rainbow'){ fill = c.createLinearGradient(-w/2, top, w/2, top + h); for (let i = 0; i <= 6; i++) fill.addColorStop(i/6, `hsl(${(t*140 + i*60) % 360},90%,62%)`); }
-  if (ch.acc === 'galaxy'){ fill = c.createRadialGradient(4, -4, 2, 0, 0, h*0.7); fill.addColorStop(0, '#6b3fb8'); fill.addColorStop(1, '#170a33'); }
-  if (ch.acc === 'panda' || ch.acc === 'frog'){                 // ears / eye bumps sit behind the outline
-    c.fillStyle = ch.acc === 'panda' ? '#1d2340' : ch.body; c.strokeStyle = ink; c.lineWidth = 2;
-    const bumps = ch.acc === 'panda' ? [[-9, top + 2, 5.5], [9, top + 2, 5.5]] : [[4, top + 1, 7], [13, top + 1, 6]];
-    for (const [x, y, rr] of bumps){ c.beginPath(); c.arc(x, y, rr, 0, Math.PI*2); c.fill(); c.stroke(); }
+  if (fillType === 'rainbow'){ fill = c.createLinearGradient(-w/2, top, w/2, top + h); for (let i = 0; i <= 6; i++) fill.addColorStop(i/6, `hsl(${(t*140 + i*60) % 360},90%,62%)`); }
+  if (fillType === 'galaxy'){ fill = c.createRadialGradient(4, -4, 2, 0, 0, h*0.7); fill.addColorStop(0, '#6b3fb8'); fill.addColorStop(1, ch.body === '#111111' ? '#000000' : '#170a33'); }
+  if (fillType === 'metal' || fillType === 'gem'){
+    fill = c.createLinearGradient(-w/2, top, w/2, top + h);
+    fill.addColorStop(0, mix(ch.body, '#ffffff', 0.6)); fill.addColorStop(0.45, ch.body); fill.addColorStop(1, mix(ch.body, '#000000', 0.35));
   }
   c.fillStyle = fill; rrect(c, -w/2, top, w, h, r); c.fill();
   c.strokeStyle = ink; c.lineWidth = 2.5; c.stroke();
 
+  // ---- surface patterns, clipped to the body ----
+  c.save(); rrect(c, -w/2, top, w, h, r); c.clip();
+  if (fillType === 'galaxy' || has('galaxy')){
+    for (const [x, y, sz] of [[-10, -12, 1.6], [-4, 8, 1.2], [-12, 10, 1], [10, 12, 1.4], [2, -14, 1], [-8, 0, 0.9]]){
+      c.fillStyle = `rgba(255,255,255,${0.6 + 0.4*Math.sin(t*5 + x)})`; c.fillRect(x - sz, y - sz, sz*2, sz*2); }
+    c.fillStyle = 'rgba(255,143,224,.35)'; c.beginPath(); c.ellipse(-6, 4, 7, 3, 0.5, 0, Math.PI*2); c.fill();
+  }
+  if (fillType === 'metal'){ c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.moveTo(-w/2, top + 14); c.lineTo(-w/2 + 10, top); c.lineTo(-w/2 + 16, top); c.lineTo(-w/2, top + 22); c.fill(); }
+  if (fillType === 'gem'){
+    c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = 1.2;
+    c.beginPath(); c.moveTo(-w/2, top + 12); c.lineTo(-4, top); c.moveTo(-w/2, h/2 - 6); c.lineTo(-6, 4); c.lineTo(w/2, -6); c.moveTo(-6, 4); c.lineTo(2, h/2); c.stroke();
+    const tw = 0.5 + 0.5*Math.sin(t*4); c.fillStyle = `rgba(255,255,255,${0.5 + tw*0.5})`;
+    c.beginPath(); c.moveTo(-9, top + 9 - 4*tw); c.lineTo(-8, top + 8); c.lineTo(-9, top + 7 + 4*tw); c.lineTo(-10, top + 8); c.closePath(); c.fill();
+    c.fillRect(-13 - 2*tw, top + 7.5, 8 + 4*tw, 1);
+  }
+  if (has('bands')){ c.fillStyle = ch.color; for (const y of [top + 7, top + 17, top + 29]) c.fillRect(-w/2, y, w, 4); }
+  if (has('spots')){ c.fillStyle = ch.color; for (const [x, y, rr] of [[-9, -11, 4], [-6, 9, 3], [9, 12, 3.5], [-12, 2, 2], [2, 15, 2]]){ c.beginPath(); c.arc(x, y, rr, 0, Math.PI*2); c.fill(); } }
+  if (has('cracks')){
+    c.globalAlpha = 0.75 + 0.25*Math.sin(t*4); c.strokeStyle = ch.color; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(-w/2 + 2, top + 12); c.lineTo(-8, top + 16); c.lineTo(-11, top + 24); c.lineTo(-4, top + 30);
+    c.moveTo(-w/2 + 4, h/2 - 4); c.lineTo(-2, h/2 - 10); c.lineTo(6, h/2 - 6); c.moveTo(2, top + 3); c.lineTo(-2, top + 8); c.stroke(); c.globalAlpha = 1;
+  }
+  if (has('bolt')){ c.fillStyle = ch.color; c.beginPath(); c.moveTo(-6, 2); c.lineTo(-11, 12); c.lineTo(-7, 12); c.lineTo(-10, 19); c.lineTo(-3, 8); c.lineTo(-7, 8); c.closePath(); c.fill(); }
+  c.restore();
+
+  // ---- accessories on top ----
   const eyeDrop = vy > 200 ? 2 : 0;
-  switch (ch.acc){
+  for (const acc of accs) switch (acc){
     case 'band':
       c.fillStyle = ch.color; rrect(c, -w/2, top + 6, w, 6, 2); c.fill(); break;
     case 'bow':
@@ -658,7 +780,7 @@ function drawChar(c, ch, w, h, vy, t){
       c.strokeStyle = ink; c.lineWidth = 1.8; c.beginPath(); c.arc(8, 2, 7, 0.3, Math.PI - 0.3); c.stroke();
       c.fillStyle = 'rgba(255,140,170,.6)'; c.beginPath(); c.ellipse(-3, 4, 3, 2, 0, 0, Math.PI*2); c.fill(); break;
     case 'stripes':
-      c.strokeStyle = ch.color; c.lineWidth = 2.6; c.lineCap = 'round';
+      c.strokeStyle = ch.color; c.lineWidth = 2.6;
       for (let i = 0; i < 3; i++){ const y = top + 10 + i*9; c.beginPath(); c.moveTo(-w/2 + 1, y); c.quadraticCurveTo(-w/2 + 7, y + 2, -w/2 + 10, y - 3); c.stroke(); }
       for (const x of [-4, 3, 10]){ c.beginPath(); c.moveTo(x, top + 1); c.lineTo(x + 1, top + 6); c.stroke(); }
       c.fillStyle = '#fff'; c.beginPath(); c.ellipse(10, 7, 8, 5, 0, 0, Math.PI*2); c.fill(); break;
@@ -669,15 +791,36 @@ function drawChar(c, ch, w, h, vy, t){
       c.fillStyle = '#c9d2e3'; c.strokeStyle = ink; c.lineWidth = 1.5; rrect(c, -w/2 - 5, -8, 6, 17, 2); c.fill(); c.stroke();
       c.fillStyle = ch.color; rrect(c, -4, -11, 22, 17, 7); c.fill(); c.stroke();
       c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 2; c.beginPath(); c.arc(11, -4, 6, -1.6, -0.6); c.stroke(); break;
-    case 'lava': {
-      c.strokeStyle = `rgba(255,${120 + Math.sin(t*4)*40 | 0},30,.95)`; c.lineWidth = 2; c.lineJoin = 'round';
+    case 'lava':
+      c.strokeStyle = `rgba(255,${120 + Math.sin(t*4)*40 | 0},30,.95)`; c.lineWidth = 2;
       c.beginPath(); c.moveTo(-w/2 + 2, top + 12); c.lineTo(-8, top + 16); c.lineTo(-11, top + 24); c.lineTo(-4, top + 30);
-      c.moveTo(-w/2 + 4, h/2 - 4); c.lineTo(-2, h/2 - 10); c.lineTo(6, h/2 - 6); c.moveTo(2, top + 3); c.lineTo(-2, top + 8); c.stroke(); break; }
-    case 'galaxy':
-      for (const [x, y, sz] of [[-10, -12, 1.6], [-4, 8, 1.2], [-12, 10, 1], [10, 12, 1.4], [2, -14, 1], [-8, 0, 0.9]]){
-        c.fillStyle = `rgba(255,255,255,${0.6 + 0.4*Math.sin(t*5 + x)})`; c.fillRect(x - sz, y - sz, sz*2, sz*2); }
-      c.fillStyle = 'rgba(255,143,224,.35)'; c.beginPath(); c.ellipse(-6, 4, 7, 3, 0.5, 0, Math.PI*2); c.fill(); break;
+      c.moveTo(-w/2 + 4, h/2 - 4); c.lineTo(-2, h/2 - 10); c.lineTo(6, h/2 - 6); c.moveTo(2, top + 3); c.lineTo(-2, top + 8); c.stroke(); break;
+    case 'ring':
+      c.strokeStyle = ch.color; c.lineWidth = 3.5; c.beginPath(); c.ellipse(0, 4, 27, 7, -0.2, 0, Math.PI); c.stroke(); break;
+    case 'horns':
+      c.fillStyle = ch.color; c.strokeStyle = ink; c.lineWidth = 1.5;
+      c.beginPath(); c.moveTo(-11, top + 3); c.quadraticCurveTo(-15, top - 4, -12, top - 10); c.quadraticCurveTo(-9, top - 3, -4, top + 1); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(7, top + 1); c.quadraticCurveTo(12, top - 3, 15, top - 10); c.quadraticCurveTo(17, top - 3, 14, top + 4); c.closePath(); c.fill(); c.stroke(); break;
+    case 'halo':
+      c.strokeStyle = ch.color === '#ffffff' ? '#fff8d6' : ch.color; c.lineWidth = 3; c.globalAlpha = 0.8 + 0.2*Math.sin(t*3);
+      c.beginPath(); c.ellipse(2, top - 9, 10, 3, 0, 0, Math.PI*2); c.stroke(); c.globalAlpha = 1; break;
+    case 'unicorn':
+      c.fillStyle = ch.color; c.strokeStyle = ink; c.lineWidth = 1.5;
+      c.beginPath(); c.moveTo(3, top + 1); c.lineTo(10, top - 15); c.lineTo(11, top + 2); c.closePath(); c.fill(); c.stroke();
+      c.strokeStyle = 'rgba(29,35,64,.4)'; c.lineWidth = 1; c.beginPath(); c.moveTo(5, top - 3); c.lineTo(10, top - 1); c.moveTo(7, top - 8); c.lineTo(10.5, top - 7); c.stroke(); break;
+    case 'flame': {
+      const fl = Math.sin(t*14)*2;
+      c.fillStyle = ch.color; c.beginPath(); c.moveTo(-9, top + 2); c.quadraticCurveTo(-10, top - 10 - fl, -3, top - 15 - fl); c.quadraticCurveTo(-4, top - 6, 2, top - 12 + fl);
+      c.quadraticCurveTo(5, top - 4, 9, top - 10 - fl); c.quadraticCurveTo(12, top - 2, 9, top + 2); c.closePath(); c.fill();
+      c.fillStyle = '#ffd23f'; c.beginPath(); c.moveTo(-5, top + 2); c.quadraticCurveTo(-4, top - 6, 0, top - 7 - fl); c.quadraticCurveTo(3, top - 2, 5, top + 2); c.closePath(); c.fill(); break; }
+    case 'visor':
+      c.fillStyle = ch.color; c.strokeStyle = ink; c.lineWidth = 1.5;
+      rrect(c, -2, -8, 9, 8, 3); c.fill(); rrect(c, 9, -8, 8, 8, 3); c.fill();
+      c.beginPath(); c.moveTo(7, -6); c.lineTo(9, -6); c.moveTo(-2, -6); c.lineTo(-w/2, -8); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.65)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(0, -6); c.lineTo(3, -6); c.moveTo(11, -6); c.lineTo(13, -6); c.stroke();
+      c.strokeStyle = ink; c.lineWidth = 1.5; c.beginPath(); c.arc(8, 5, 3, 0.2, Math.PI - 0.2); c.stroke(); break;
   }
+  if (ch.noEyes) return;
   const ey = ch.ey ?? -2;
   c.fillStyle = '#fff'; c.beginPath(); c.ellipse(4, ey, 5, 6, 0, 0, Math.PI*2); c.ellipse(12, ey, 4, 6, 0, 0, Math.PI*2); c.fill();
   c.fillStyle = ink; c.beginPath(); c.arc(6, ey + 1 + eyeDrop, 2.5, 0, Math.PI*2); c.arc(13, ey + 1 + eyeDrop, 2.2, 0, Math.PI*2); c.fill();
@@ -697,6 +840,22 @@ function drawIcon(c, kind){
     c.fillStyle = '#ffd23f'; c.strokeStyle = ink; c.lineWidth = 2; c.beginPath();
     for (let i = 0; i < 10; i++){ const a = -Math.PI/2 + i*Math.PI/5, r = i % 2 ? 4.8 : 11; c.lineTo(Math.cos(a)*r, Math.sin(a)*r); }
     c.closePath(); c.fill(); c.stroke();
+  } else if (kind === 'double'){
+    c.fillStyle = '#ffd23f'; c.strokeStyle = '#c98a00'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 10, 0, Math.PI*2); c.fill(); c.stroke();
+    c.fillStyle = ink; c.font = '700 11px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('×2', 0, 1); c.textBaseline = 'alphabetic';
+  } else if (kind === 'jump'){
+    c.fillStyle = '#3f9e5a'; c.strokeStyle = ink; c.lineWidth = 1.8;
+    c.beginPath(); c.moveTo(0, -11); c.lineTo(8, -2); c.lineTo(3, -2); c.lineTo(3, 5); c.lineTo(-3, 5); c.lineTo(-3, -2); c.lineTo(-8, -2); c.closePath(); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(-6, 7); c.lineTo(6, 7); c.moveTo(-6, 10); c.lineTo(6, 10); c.stroke();
+  } else if (kind === 'slow'){
+    c.fillStyle = '#fff'; c.strokeStyle = '#2a8f87'; c.lineWidth = 2.5; c.beginPath(); c.arc(0, 1, 9.5, 0, Math.PI*2); c.fill(); c.stroke();
+    c.strokeStyle = ink; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 1); c.lineTo(0, -5); c.moveTo(0, 1); c.lineTo(4, 3); c.stroke();
+    c.fillStyle = '#2a8f87'; c.fillRect(-2.5, -12, 5, 3);
+  } else if (kind === 'shrink'){
+    c.strokeStyle = '#e0457b'; c.lineWidth = 1.6; c.setLineDash([3, 2]); rrect(c, -10, -10, 20, 20, 4); c.stroke(); c.setLineDash([]);
+    c.fillStyle = '#ff8fb1'; c.strokeStyle = ink; rrect(c, -4.5, -4.5, 9, 9, 2.5); c.fill(); c.stroke();
+  } else if (kind === 'gold'){
+    for (const [x, y] of [[-5, 4], [5, 4], [0, -4]]){ c.fillStyle = '#ffd23f'; c.strokeStyle = '#c98a00'; c.lineWidth = 1.8; c.beginPath(); c.ellipse(x, y, 6, 6, 0, 0, Math.PI*2); c.fill(); c.stroke(); }
   } else {
     drawJetpack(c, true);
   }
@@ -1009,8 +1168,9 @@ function render(){
     ctx.scale(pl.sx, pl.sy);
     if (pl.inv > 0 && Math.floor(time*20) % 2) ctx.globalAlpha = 0.45;
     if (pw.star > 0){ ctx.fillStyle = rainbow(); ctx.globalAlpha *= 0.4; ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = pl.inv > 0 && Math.floor(time*20) % 2 ? 0.45 : 1; }
-    if (pw.jet > 0){ ctx.save(); ctx.translate(-pl.w/2 - 3, 2); drawJetpack(ctx, true); ctx.restore(); }
-    drawChar(ctx, ch, pl.w, pl.h, pl.vy, time);
+    ctx.scale(pl.w/32, pl.w/32);
+    if (pw.jet > 0){ ctx.save(); ctx.translate(-19, 2); drawJetpack(ctx, true); ctx.restore(); }
+    drawChar(ctx, ch, 32, 40, pl.vy, time);
     if (pw.star > 0 && Math.random() < 0.5) parts.push({x: pl.x + rand(0, pl.w), y: pl.y + rand(0, pl.h), vx: rand(-60, 60), vy: rand(-120, -20), life:0.4, max:0.4, color: rainbow(rand(0, 360)), size: 3});
     if (pw.shield > 0 && (pw.shield > 2 || Math.floor(time*8) % 2)){
       ctx.fillStyle = 'rgba(63,169,255,.16)'; ctx.strokeStyle = 'rgba(120,200,255,.9)'; ctx.lineWidth = 2.5;
@@ -1067,6 +1227,7 @@ function render(){
     ctx.strokeText(P.sub, 0, 36); ctx.fillText(P.sub, 0, 36);
     ctx.restore(); ctx.globalAlpha = 1;
   }
+  if (pw.slow > 0 && state === 'play'){ ctx.fillStyle = 'rgba(79,209,197,.12)'; ctx.fillRect(-30, -viewTop - 30, W + 60, H + viewTop + 60); }
   if (flash > 0){ ctx.fillStyle = `rgba(255,255,255,${flash*0.7})`; ctx.fillRect(-30, -viewTop - 30, W + 60, H + viewTop + 60); }
   if (unlockBanner.t > 0 && state === 'play'){
     const a = Math.min(1, unlockBanner.t * 2, (2.8 - unlockBanner.t) * 4), y = 345;
@@ -1101,27 +1262,38 @@ function buildPicker(){
   const ch = CHARS[charIdx], pc = $('skinPrev'), c = pc.getContext('2d');
   c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 44, 52); c.translate(22, 30); drawChar(c, ch, 32, 40, 0, 0);
   $('skinName').textContent = ch.name;
+  $('skinPerk').textContent = ch.perk ? '✨ Perk: ' + ch.perkText : '';
   $('bankA').textContent = bank.toLocaleString();
   if (shopOpen) buildShop();
 }
 let shopOpen = false, confirmIdx = -1;
 function openShop(){ shopOpen = true; confirmIdx = -1; $('mainPanel').style.display = 'none'; $('shopPanel').style.display = ''; $('shopMsg').textContent = 'Collect coins on your runs to buy new skins.'; buildShop(); }
 function closeShop(){ shopOpen = false; $('shopPanel').style.display = 'none'; $('mainPanel').style.display = ''; buildPicker(); }
+const fmtC = n => n >= 1e6 ? n/1e6 + 'M' : n >= 1e4 ? n/1e3 + 'K' : n.toLocaleString();
+function skinCard(ch, i){
+  const open = isUnlocked(i), forSale = ch.price != null, afford = forSale && bank >= ch.price, b = document.createElement('button');
+  b.className = 'card' + (i === charIdx ? ' sel' : '') + (open ? '' : ' locked') + (i === confirmIdx ? ' confirm' : '') + (newUnlocks.includes(ch.name) ? ' fresh' : '');
+  b.title = ch.name + (forSale ? ` · ${ch.price.toLocaleString()} coins` : '') + (ch.perk ? ' · ' + ch.perkText : '');
+  b.appendChild(charCanvas(ch));
+  const req = open ? (i === charIdx ? 'Selected' : 'Tap to use')
+    : forSale ? (i === confirmIdx ? `Buy? 🪙${fmtC(ch.price)}` : `🪙 ${fmtC(ch.price)}`) : `🔒 ${ch.ft.toLocaleString()} ft`;
+  b.insertAdjacentHTML('beforeend', `<span class="nm">${ch.name}</span>` + (ch.perk ? `<span class="perk">🚀 ${ch.perkText}</span>` : '') + `<span class="req${!open && afford ? ' can' : ''}">${req}</span>`);
+  b.addEventListener('click', e => { e.stopPropagation(); tapSkin(i, b); });
+  return b;
+}
 function buildShop(){
   $('bankLine').textContent = `🪙 ${bank.toLocaleString()} coins`;
-  for (const [id, forSale] of [['buyGrid', true], ['ftGrid', false]]){
-    const box = $(id); box.innerHTML = '';
-    CHARS.forEach((ch, i) => {
-      if ((ch.price != null) !== forSale) return;
-      const open = isUnlocked(i), afford = forSale && bank >= ch.price, b = document.createElement('button');
-      b.className = 'card' + (i === charIdx ? ' sel' : '') + (open ? '' : ' locked') + (i === confirmIdx ? ' confirm' : '') + (newUnlocks.includes(ch.name) ? ' fresh' : '');
-      b.appendChild(charCanvas(ch));
-      const req = open ? (i === charIdx ? 'Selected' : 'Tap to use')
-        : forSale ? (i === confirmIdx ? `Buy? 🪙${ch.price}` : `🪙 ${ch.price}`) : `🔒 ${ch.ft.toLocaleString()} ft`;
-      b.insertAdjacentHTML('beforeend', `<span class="nm">${ch.name}</span><span class="req${!open && afford ? ' can' : ''}">${req}</span>`);
-      b.addEventListener('click', e => { e.stopPropagation(); tapSkin(i, b); });
-      box.appendChild(b);
-    });
+  const list = $('shopList'); list.innerHTML = '';
+  const groups = [['Starter skins', CHARS.map((ch, i) => i).filter(i => CHARS[i].price != null && !CHARS[i].group)]];
+  for (const col of COLLECTIONS) groups.push([col.name, CHARS.map((ch, i) => i).filter(i => CHARS[i].group === col.name)]);
+  groups.push(['Earn by reaching a distance', CHARS.map((ch, i) => i).filter(i => CHARS[i].price == null)]);
+  for (const [title, idx] of groups){
+    const prices = idx.map(i => CHARS[i].price).filter(v => v != null);
+    const h = document.createElement('h2'); h.textContent = title + ' ';
+    if (prices.length) h.insertAdjacentHTML('beforeend', `<span class="rng">🪙 ${fmtC(Math.min(...prices))}–${fmtC(Math.max(...prices))} · ${idx.filter(isUnlocked).length}/${idx.length} owned</span>`);
+    const grid = document.createElement('div'); grid.className = 'chars';
+    for (const i of idx) grid.appendChild(skinCard(CHARS[i], i));
+    list.append(h, grid);
   }
 }
 function tapSkin(i, el){
@@ -1204,7 +1376,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 let last = performance.now();
 function loop(now){
   const dt = Math.min(1/30, (now - last) / 1000); last = now;
-  if (state === 'play') update(dt);
+  if (state === 'play') update(pw.slow > 0 ? dt*0.55 : dt);
   else if (state === 'menu'){ time += dt; camX += 120*dt; while (lastEnd() < camX + W + 800) genNext(); }
   if (state === 'dead'){ deadT -= dt; if (deadT <= 0) gameOver(); }
   stepParticles(dt);
