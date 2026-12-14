@@ -790,14 +790,14 @@ function renderPf(){
   body.replaceChildren();
   if (pfMode === 'pick'){
     title.textContent = 'WHO\'S PLAYING?';
-    msg.textContent = note && !note.startsWith('!') ? note : curPid ? 'Pick a player, or sign out.' : 'You\'re signed out. Pick your player to sign in.';
+    msg.textContent = note && !note.startsWith('!') ? note : curPid ? 'Tap a player to log in as them, or sign out.' : 'You\'re signed out. Tap your player to log in.';
     for (const P of liveProfs()){
       const b = el('button', {className:'prof' + (P.pid === curPid ? ' cur' : ''), type:'button'},
         el('span', {textContent:'👤 ' + shownHandle(P)}), el('small', {textContent:(P.pid === curPid ? 'playing now · ' : '') + (P.hash ? '🔒 PIN' : 'no PIN')}));
       b.addEventListener('click', e => { e.stopPropagation(); if (P.pid === curPid) closePf(); else if (P.hash) openPf('pin', P.pid); else switchTo(P.pid); });
       body.append(b);
     }
-    body.append(btn('+ New player', '', () => openPf('new')));
+    body.append(btn('🔑 Log in with handle & PIN', '', () => openPf('login')), btn('+ New player', 'ghost', () => openPf('new')));
     if (curPid){
       body.append(el('div', {className:'sep'}), btn('✏️ Edit ' + shownHandle(curProf()), 'ghost', () => openPf('edit')),
                   btn('🚪 Sign out', 'danger', signOut), btn('Back', 'ghost', closePf));
@@ -817,6 +817,23 @@ function renderPf(){
     onEnter(inp, go);
     body.append(l, inp, btn('Sign in', '', go), btn('Back', 'ghost', () => openPf('pick')), err);
     setTimeout(() => inp.focus(), 0);
+  } else if (pfMode === 'login'){
+    title.textContent = 'LOG IN'; msg.textContent = 'Log in to an existing player on this claude.ai account.';
+    const [l1, h] = input('Handle', {id:'pfHandle', maxLength:16, autocomplete:'username'});
+    const [l2, inp] = input('PIN (leave empty if the player has none)', {id:'pfPin', type:'password', maxLength:12, autocomplete:'current-password'});
+    const go = async () => {
+      if (Date.now() < pinLockUntil){ err.textContent = 'Too many tries. Wait ' + Math.ceil((pinLockUntil - Date.now()) / 1000) + ' seconds.'; return; }
+      const want = cleanHandle(h.value).toLowerCase();
+      const P = liveProfs().find(p => shownHandle(p).toLowerCase() === want);
+      const ok = P && (P.hash ? await pinHash(P.salt, inp.value) === P.hash : !inp.value);
+      if (ok){ pinFails = 0; switchTo(P.pid); return; }
+      pinFails++; inp.value = '';
+      if (pinFails >= 5){ pinFails = 0; pinLockUntil = Date.now() + 30000; err.textContent = 'Wrong 5 times. Wait 30 seconds.'; }
+      else err.textContent = 'That handle and PIN don\'t match a player on this account.';
+    };
+    [h, inp].forEach(i => onEnter(i, go));
+    body.append(l1, h, l2, inp, btn('Log in', '', go), btn('Back', 'ghost', () => openPf('pick')), err);
+    setTimeout(() => h.focus(), 0);
   } else if (pfMode === 'new'){
     title.textContent = 'NEW PLAYER'; msg.textContent = 'Pick a handle for the leaderboards. A PIN stops others on this device from playing as you.';
     const [l1, h] = input('Handle (2–16 letters, numbers, spaces, _ . -)', {id:'pfHandle', maxLength:16, autocomplete:'off'});

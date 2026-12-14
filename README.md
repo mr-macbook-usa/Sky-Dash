@@ -124,6 +124,7 @@ Several people can share one device (and one claude.ai account) with their own p
 
 - The **👤 name / Switch player / Sign out** button at the top of the menu opens **Who's playing?**
 - **+ New player**: choose a **handle** (2–16 letters, numbers, spaces, `_ . -`) and an optional **PIN** (4–12 characters). Each player has their own coins, skins, records, trophies and leaderboard entry, and their handle is what the leaderboards show.
+- **🔑 Log in with handle & PIN** signs in to an existing player by typing their handle and PIN (or just tap the player in the list). Players sync across every device signed in to the same claude.ai account, so you can log in to yours anywhere.
 - **🚪 Sign out** returns to the player list; nobody can play until a player is picked. Players with a PIN must enter it to sign in (5 wrong tries locks it for 30 seconds).
 - **✏️ Edit** changes your handle, sets/changes/removes your PIN, or deletes the player and all their progress.
 - Your existing progress becomes **Player 1**. Give it a handle in Edit; until then the boards show your claude.ai name.
