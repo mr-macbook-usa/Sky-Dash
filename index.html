@@ -54,6 +54,18 @@
   #skinPerk{font-size:13px;font-weight:700;color:#b45cff;min-height:16px;margin-top:2px}
   #acct{font-size:13px;color:#3a4270;margin:8px auto 0;max-width:420px;line-height:1.35}
   #acct.on{color:#1d7a3a;font-weight:600}
+  #lbPanel h1{color:#e0a800}
+  #lbList{list-style:none;padding:0;margin:10px 0;text-align:left;min-width:300px}
+  #lbList li{display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:10px;font-weight:600;color:#1d2340;border:2px solid transparent}
+  #lbList li:nth-child(odd){background:#f3f4fa}
+  #lbList li.me{background:#fff4e5;border-color:#ff8a00}
+  #lbList li.gap{background:none;justify-content:center;color:#8a90aa;padding:2px}
+  #lbList .rk{width:34px;color:#8a90aa;font-weight:700}
+  #lbList img{width:24px;height:24px;border-radius:50%}
+  #lbList .who{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #lbList .ft{font-variant-numeric:tabular-nums;font-weight:700}
+  #lbMsg{min-height:20px;font-size:14px}
+  #lbNote{font-size:13px;max-width:380px;margin:8px auto}
   #bankLine{font-size:20px;font-weight:700;color:#1d2340;margin:4px 0}
   #shopMsg{min-height:20px;font-size:14px}
   .card.fresh{animation:pop .6s ease 2}
@@ -85,6 +97,14 @@
     <div id="shopList"></div>
     <button id="shopBack" class="shopbtn" style="background:#ff8a00;box-shadow:0 4px 0 #c26500">Back</button>
   </div>
+  <div class="panel" id="lbPanel" style="display:none">
+    <h1>LEADERBOARD</h1>
+    <p id="lbMsg">Best distances</p>
+    <ol id="lbList"></ol>
+    <p id="lbNote"></p>
+    <button class="shopbtn" id="lbToggle" style="display:none;background:#6b7394;box-shadow:0 4px 0 #474d66"></button>
+    <button id="lbBack" class="shopbtn" style="background:#ff8a00;box-shadow:0 4px 0 #c26500">Back</button>
+  </div>
   <div class="panel" id="mainPanel">
     <h1 id="title">SKY DASH</h1>
     <p id="msg">Climb from the clouds all the way to outer space.</p>
@@ -93,6 +113,7 @@
       <div id="skinRow"><button class="arrow" id="prevSkin" aria-label="Previous skin">◀</button><canvas id="skinPrev" width="88" height="104"></canvas><span class="nm" id="skinName"></span><button class="arrow" id="nextSkin" aria-label="Next skin">▶</button></div>
       <div id="skinPerk"></div>
       <button class="shopbtn" id="shopBtn">🛍 Skin shop · 🪙 <span id="bankA">0</span></button>
+      <button class="shopbtn" id="lbBtn" style="background:#e0a800;box-shadow:0 4px 0 #a37a00">🏆 Leaderboard</button>
       <div id="acct">📱 Guest · progress saved on this device</div>
     </div>
     <button id="play">Play</button>
@@ -236,7 +257,7 @@ let bank = 0, owned = new Set();
 try { bank = +localStorage.getItem('skydash_bank') || 0; owned = new Set(JSON.parse(localStorage.getItem('skydash_owned') || '[]')); } catch(e) {}
 const isUnlocked = i => CHARS[i].price != null ? owned.has(CHARS[i].name) : maxFt >= CHARS[i].ft;
 let saveT = 0; try { saveT = +localStorage.getItem('skydash_t') || 0; } catch(e) {}
-function touch(){ saveT = Date.now(); try { localStorage.setItem('skydash_t', saveT); } catch(e) {} cloudPush(); }
+function touch(){ saveT = Date.now(); try { localStorage.setItem('skydash_t', saveT); } catch(e) {} cloudPush(); lbPush(); }
 function saveBank(){ try { localStorage.setItem('skydash_bank', bank); localStorage.setItem('skydash_owned', JSON.stringify([...owned])); } catch(e) {} touch(); }
 if (!CHARS[charIdx] || !isUnlocked(charIdx)) charIdx = 0;
 function saveProgress(){ try { localStorage.setItem('skydash_maxft', maxFt); localStorage.setItem('skydash_char', charIdx); } catch(e) {} touch(); }
@@ -246,7 +267,7 @@ function saveProgress(){ try { localStorage.setItem('skydash_maxft', maxFt); loc
 // Without it (signed out, or the plain GitHub copy) progress stays in localStorage.
 let cloudRef = null, cloudReady = false, cloudBusy = false, cloudAgain = false;
 function setAcct(txt, on){ const a = document.getElementById('acct'); if (a){ a.textContent = txt; a.className = on ? 'on' : ''; } }
-function packSave(){ return {v:1, t:saveT, bank, owned:[...owned], maxFt, best, char:CHARS[charIdx] ? CHARS[charIdx].name : ''}; }
+function packSave(){ return {v:1, t:saveT, bank, owned:[...owned], maxFt, best, lb:lbOn, char:CHARS[charIdx] ? CHARS[charIdx].name : ''}; }
 async function cloudPush(){
   if (!cloudRef || !cloudReady) return;           // never write before the first real read
   if (cloudBusy){ cloudAgain = true; return; }    // one write at a time
@@ -267,12 +288,90 @@ function applyCloud(d){
     if (Number.isFinite(+d.bank) && +d.bank >= 0) bank = Math.floor(+d.bank);
     const ci = CHARS.findIndex(c => c.name === d.char);
     if (ci >= 0 && isUnlocked(ci)) charIdx = ci;
+    if (typeof d.lb === 'boolean') lbOn = d.lb;
     saveT = +d.t; changed = true;
   }
   try { localStorage.setItem('skydash_bank', bank); localStorage.setItem('skydash_owned', JSON.stringify([...owned]));
-        localStorage.setItem('skydash_maxft', maxFt); localStorage.setItem('skydash_char', charIdx); localStorage.setItem('skydash_t', saveT); } catch(e) {}
+        localStorage.setItem('skydash_maxft', maxFt); localStorage.setItem('skydash_char', charIdx); localStorage.setItem('skydash_t', saveT); localStorage.setItem('skydash_lb', lbOn ? '1' : '0'); } catch(e) {}
   if (state !== 'play') buildPicker();
   return changed;
+}
+// ---------- leaderboard ----------
+// Shared: leaderboard/<player id> = {best, t}. Everyone who can open the game reads it;
+// each player writes only their own entry. Only ids are stored; names come from user.profiles().
+let lbRef = null, lbUser = null, myId = null, lbRows = [], lbOpen = false, lbState = 'off', lbPosted = -1, lbBusy = false, lbAgain = false, lbErr = '', lbTok = 0;
+let lbOn = true; try { lbOn = localStorage.getItem('skydash_lb') !== '0'; } catch(e) {}
+const okFt = v => Number.isFinite(v) && v >= 0 && v < 1e7;
+function lbSubscribe(db){
+  if (lbState !== 'off') return;   // subscribe once
+  lbState = 'loading';
+  const timer = setTimeout(() => { if (lbState === 'loading'){ lbState = 'slow'; renderLb(); } }, 10000);
+  db.collection('leaderboard').orderBy('best', 'desc').limit(50).onSnapshot(snap => {
+    lbRows = snap.docs.map(d => ({id: d.id, best: Math.floor(+(d.data() || {}).best)})).filter(r => okFt(r.best) && r.best > 0);
+    if (!snap.metadata.fromCache){ clearTimeout(timer); lbState = 'ok'; }
+    renderLb();
+  }, () => { clearTimeout(timer); lbState = 'err'; renderLb(); });
+}
+async function lbLoadMine(){
+  if (!lbRef) return;
+  try { const s = await lbRef.get(); if (!s.metadata.fromCache) lbPosted = s.exists ? (+(s.data() || {}).best || 0) : 0; } catch(e) {}
+  lbPush();
+}
+async function lbPush(){
+  if (!lbRef || !cloudReady || lbPosted < 0) return;   // only after we know what's posted
+  if (lbBusy){ lbAgain = true; return; }
+  lbBusy = true;
+  try {
+    if (!lbOn){ if (lbPosted > 0){ await lbRef.delete(); lbPosted = 0; } }
+    else if (best > lbPosted && okFt(best)){ await lbRef.set({best, t: Date.now()}); lbPosted = best; }
+    lbErr = '';
+  } catch(e){
+    if (e && e.code === 'invalid_argument'){ lbRef = null; lbErr = 'Your access to this game can\'t post scores, but you can still see the board.'; }
+    else lbErr = 'Couldn\'t update the leaderboard just now. It will try again after your next run.';
+  }
+  lbBusy = false;
+  if (lbAgain){ lbAgain = false; lbPush(); }
+  renderLb();
+}
+function openLb(){ lbOpen = true; $('mainPanel').style.display = 'none'; $('lbPanel').style.display = ''; renderLb(); }
+function closeLb(){ lbOpen = false; $('lbPanel').style.display = 'none'; $('mainPanel').style.display = ''; }
+async function renderLb(){
+  if (!lbOpen) return;
+  const tok = ++lbTok, list = $('lbList'), msg = $('lbMsg'), note = $('lbNote'), tg = $('lbToggle');
+  if (lbState === 'off'){
+    msg.textContent = 'Sign in to claude.ai and open Sky Dash there to see the leaderboard and post your best distance.';
+    list.replaceChildren(); note.textContent = ''; tg.style.display = 'none'; return;
+  }
+  const rows = lbRows.slice();
+  const ps = lbUser && rows.length ? await lbUser.profiles(rows.map(r => r.id)) : {};
+  if (tok !== lbTok) return;   // a newer render started
+  msg.textContent = lbState === 'err' ? 'Couldn\'t load the leaderboard.' : lbState === 'loading' ? 'Loading…'
+    : rows.length ? (lbState === 'slow' ? 'Best distances (may be out of date)' : 'Top ' + rows.length + ' best distances')
+    : 'No scores yet. Be the first!';
+  const medal = ['🥇', '🥈', '🥉'], items = [];
+  const li = (rank, r, me) => {
+    const el = document.createElement('li'); if (me) el.className = 'me';
+    const rk = document.createElement('span'); rk.className = 'rk'; rk.textContent = rank < 3 && rank >= 0 ? medal[rank] : rank >= 0 ? '#' + (rank + 1) : '–';
+    const p = ps[r.id], img = document.createElement('img'); img.alt = ''; if (p && p.avatarUrl) img.src = p.avatarUrl;
+    const who = document.createElement('span'); who.className = 'who'; who.textContent = me ? 'You' : (p && p.name) || 'Player';
+    const ft = document.createElement('span'); ft.className = 'ft'; ft.textContent = r.best.toLocaleString() + ' ft';
+    el.append(rk); if (img.src) el.append(img); el.append(who, ft); return el;
+  };
+  rows.forEach((r, i) => items.push(li(i, r, r.id === myId)));
+  if (myId && lbOn && best > 0 && !rows.some(r => r.id === myId)){
+    const g = document.createElement('li'); g.className = 'gap'; g.textContent = '⋯'; items.push(g);
+    items.push(li(-1, {id: myId, best}, true));
+  }
+  list.replaceChildren(...items);
+  if (!myId){ note.textContent = 'You can see the board, but your account here has no player id, so you can\'t post.'; tg.style.display = 'none'; return; }
+  note.textContent = lbErr || (lbOn ? 'Your claude.ai name and best distance are shown here to everyone who can open this game.'
+                                     : 'You\'re hidden from the leaderboard. Your best is still saved to your account.');
+  tg.style.display = lbRef ? '' : 'none';
+  tg.textContent = lbOn ? 'Hide me from the leaderboard' : 'Show me on the leaderboard';
+}
+function toggleLb(){
+  lbOn = !lbOn; try { localStorage.setItem('skydash_lb', lbOn ? '1' : '0'); } catch(e) {}
+  touch(); renderLb();
 }
 async function cloudInit(){
   if (!window.claude || !window.claude.use){
@@ -282,8 +381,11 @@ async function cloudInit(){
   setAcct('☁️ Connecting to your account…', false);
   const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
   const uid = user ? await user.id() : null;
+  lbUser = user; myId = uid;
+  if (db) lbSubscribe(db);
   if (!db || !uid){ setAcct('📱 Guest · progress saved on this device · sign in to claude.ai to save it to your account', false); return; }
   cloudRef = db.collection('data/users/' + uid).doc('save');
+  lbRef = db.doc('leaderboard/' + uid);
   const timer = setTimeout(() => { if (!cloudReady) setAcct('⚠️ Can\'t reach your account yet · saving on this device', false); }, 10000);
   cloudRef.onSnapshot(snap => {
     if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
@@ -291,6 +393,7 @@ async function cloudInit(){
     if (first){ cloudReady = true; clearTimeout(timer); }
     const d = snap.exists ? snap.data() : null;
     if (d) applyCloud(d);
+    if (first) lbLoadMine();
     setAcct('☁️ Signed in · progress saved to your account', true);
     // first visit with this account, or this device had something newer: upload it
     if (first && (!d || saveT > +d.t || owned.size > (d.owned || []).length || maxFt > +d.maxFt || best > +d.best)){
@@ -1313,6 +1416,7 @@ function showOverlay(title, msg, statsHTML, btn, picker = true){
   $('stats').innerHTML = statsHTML || ''; $('play').textContent = btn;
   $('charsWrap').style.display = picker ? '' : 'none';
   if (shopOpen) closeShop();
+  if (lbOpen) closeLb();
   if (picker) buildPicker();
   overlay.classList.remove('hidden');
 }
@@ -1413,6 +1517,7 @@ addEventListener('keydown', e => {
   if (jumpKey) e.preventDefault();
   if (e.repeat) return;
   if (shopOpen){ if (jumpKey || e.code === 'Escape') closeShop(); return; }
+  if (lbOpen){ if (jumpKey || e.code === 'Escape') closeLb(); return; }
   if (jumpKey){
     if (state === 'play') press();
     else if (state === 'menu' || state === 'over' || state === 'pause') start();
@@ -1428,6 +1533,9 @@ addEventListener('pointercancel', release);
 $('play').addEventListener('click', start);
 $('shopBtn').addEventListener('click', e => { e.stopPropagation(); openShop(); });
 $('shopBack').addEventListener('click', e => { e.stopPropagation(); closeShop(); });
+$('lbBtn').addEventListener('click', e => { e.stopPropagation(); openLb(); });
+$('lbBack').addEventListener('click', e => { e.stopPropagation(); closeLb(); });
+$('lbToggle').addEventListener('click', e => { e.stopPropagation(); toggleLb(); });
 $('prevSkin').addEventListener('click', e => { e.stopPropagation(); cycleChar(-1); });
 $('nextSkin').addEventListener('click', e => { e.stopPropagation(); cycleChar(1); });
 $('pauseBtn').addEventListener('click', e => { e.stopPropagation(); state === 'play' ? pause() : state === 'pause' && start(); });
