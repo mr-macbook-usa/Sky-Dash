@@ -52,6 +52,8 @@
   .card .perk{font-size:10px;font-weight:700;color:#b45cff}
   #shopPanel h2 .rng{font-weight:500;color:#8a90aa;font-size:13px}
   #skinPerk{font-size:13px;font-weight:700;color:#b45cff;min-height:16px;margin-top:2px}
+  #acct{font-size:13px;color:#3a4270;margin:8px auto 0;max-width:420px;line-height:1.35}
+  #acct.on{color:#1d7a3a;font-weight:600}
   #bankLine{font-size:20px;font-weight:700;color:#1d2340;margin:4px 0}
   #shopMsg{min-height:20px;font-size:14px}
   .card.fresh{animation:pop .6s ease 2}
@@ -91,6 +93,7 @@
       <div id="skinRow"><button class="arrow" id="prevSkin" aria-label="Previous skin">◀</button><canvas id="skinPrev" width="88" height="104"></canvas><span class="nm" id="skinName"></span><button class="arrow" id="nextSkin" aria-label="Next skin">▶</button></div>
       <div id="skinPerk"></div>
       <button class="shopbtn" id="shopBtn">🛍 Skin shop · 🪙 <span id="bankA">0</span></button>
+      <div id="acct">📱 Guest · progress saved on this device</div>
     </div>
     <button id="play">Play</button>
     <p class="hint"><kbd>Space</kbd> / <kbd>↑</kbd> / tap to jump · jump again in mid-air to double-jump · hold for higher jumps · dodge monsters and spiky balls, or stomp monsters from above · grab glowing power-ups (10 kinds · the ULTRA RARE jetpack flies you up a whole layer!) · coins go to your bank for the skin shop · <kbd>P</kbd> pause · <kbd>←</kbd><kbd>→</kbd> switch skin</p>
@@ -232,9 +235,70 @@ try { maxFt = +localStorage.getItem('skydash_maxft') || 0; charIdx = +localStora
 let bank = 0, owned = new Set();
 try { bank = +localStorage.getItem('skydash_bank') || 0; owned = new Set(JSON.parse(localStorage.getItem('skydash_owned') || '[]')); } catch(e) {}
 const isUnlocked = i => CHARS[i].price != null ? owned.has(CHARS[i].name) : maxFt >= CHARS[i].ft;
-function saveBank(){ try { localStorage.setItem('skydash_bank', bank); localStorage.setItem('skydash_owned', JSON.stringify([...owned])); } catch(e) {} }
+let saveT = 0; try { saveT = +localStorage.getItem('skydash_t') || 0; } catch(e) {}
+function touch(){ saveT = Date.now(); try { localStorage.setItem('skydash_t', saveT); } catch(e) {} cloudPush(); }
+function saveBank(){ try { localStorage.setItem('skydash_bank', bank); localStorage.setItem('skydash_owned', JSON.stringify([...owned])); } catch(e) {} touch(); }
 if (!CHARS[charIdx] || !isUnlocked(charIdx)) charIdx = 0;
-function saveProgress(){ try { localStorage.setItem('skydash_maxft', maxFt); localStorage.setItem('skydash_char', charIdx); } catch(e) {} }
+function saveProgress(){ try { localStorage.setItem('skydash_maxft', maxFt); localStorage.setItem('skydash_char', charIdx); } catch(e) {} touch(); }
+// ---------- account (cloud) save ----------
+// Uses the viewer's claude.ai sign-in as their account. Each player's save sits in
+// their own private folder (data/users/<id>/), which no one else can read.
+// Without it (signed out, or the plain GitHub copy) progress stays in localStorage.
+let cloudRef = null, cloudReady = false, cloudBusy = false, cloudAgain = false;
+function setAcct(txt, on){ const a = document.getElementById('acct'); if (a){ a.textContent = txt; a.className = on ? 'on' : ''; } }
+function packSave(){ return {v:1, t:saveT, bank, owned:[...owned], maxFt, best, char:CHARS[charIdx] ? CHARS[charIdx].name : ''}; }
+async function cloudPush(){
+  if (!cloudRef || !cloudReady) return;           // never write before the first real read
+  if (cloudBusy){ cloudAgain = true; return; }    // one write at a time
+  cloudBusy = true;
+  try { await cloudRef.set(packSave()); setAcct('☁️ Signed in · progress saved to your account', true); }
+  catch(e){ if (e && e.code === 'invalid_argument'){ cloudRef = null; setAcct('📱 Your access here can\'t save to an account · saved on this device', false); }
+            else setAcct('⚠️ Couldn\'t reach your account just now · saved on this device', false); }
+  cloudBusy = false;
+  if (cloudAgain){ cloudAgain = false; cloudPush(); }
+}
+function applyCloud(d){
+  // merge: keep everything earned on either side; the newer save decides the coin balance
+  let changed = false;
+  if (Array.isArray(d.owned)) for (const n of d.owned) if (typeof n === 'string' && CHARS.some(c => c.name === n) && !owned.has(n)){ owned.add(n); changed = true; }
+  if (+d.maxFt > maxFt){ maxFt = +d.maxFt; changed = true; }
+  if (+d.best > best){ best = +d.best; hud.best.textContent = best; try { localStorage.setItem('skydash_best_ft', best); } catch(e) {} }
+  if (+d.t > saveT){
+    if (Number.isFinite(+d.bank) && +d.bank >= 0) bank = Math.floor(+d.bank);
+    const ci = CHARS.findIndex(c => c.name === d.char);
+    if (ci >= 0 && isUnlocked(ci)) charIdx = ci;
+    saveT = +d.t; changed = true;
+  }
+  try { localStorage.setItem('skydash_bank', bank); localStorage.setItem('skydash_owned', JSON.stringify([...owned]));
+        localStorage.setItem('skydash_maxft', maxFt); localStorage.setItem('skydash_char', charIdx); localStorage.setItem('skydash_t', saveT); } catch(e) {}
+  if (state !== 'play') buildPicker();
+  return changed;
+}
+async function cloudInit(){
+  if (!window.claude || !window.claude.use){
+    if (document.readyState !== 'complete') window.addEventListener('load', () => { if (window.claude && window.claude.use) cloudInit(); }, {once:true});
+    return;
+  }
+  setAcct('☁️ Connecting to your account…', false);
+  const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+  const uid = user ? await user.id() : null;
+  if (!db || !uid){ setAcct('📱 Guest · progress saved on this device · sign in to claude.ai to save it to your account', false); return; }
+  cloudRef = db.collection('data/users/' + uid).doc('save');
+  const timer = setTimeout(() => { if (!cloudReady) setAcct('⚠️ Can\'t reach your account yet · saving on this device', false); }, 10000);
+  cloudRef.onSnapshot(snap => {
+    if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
+    const first = !cloudReady;
+    if (first){ cloudReady = true; clearTimeout(timer); }
+    const d = snap.exists ? snap.data() : null;
+    if (d) applyCloud(d);
+    setAcct('☁️ Signed in · progress saved to your account', true);
+    // first visit with this account, or this device had something newer: upload it
+    if (first && (!d || saveT > +d.t || owned.size > (d.owned || []).length || maxFt > +d.maxFt || best > +d.best)){
+      if (!d && !saveT && !bank && !owned.size && !maxFt && !best) return;  // nothing to save yet
+      cloudPush();
+    }
+  }, () => { clearTimeout(timer); cloudRef = null; setAcct('⚠️ Couldn\'t reach your account · progress saved on this device', false); });
+}
 
 // ---------- state ----------
 let state = 'menu';         // menu | play | pause | dead | over
@@ -1384,6 +1448,7 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 buildPicker();
+cloudInit();
 reset();
 pl.y = -999; // hide the player behind the menu; it's placed properly on Play
 requestAnimationFrame(loop);

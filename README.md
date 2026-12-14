@@ -94,3 +94,9 @@ Open `index.html` in any modern browser — no build step or server needed.
   | Bolt      | 5,000 ft  |
   | Comet     | 7,500 ft  |
   | Royal     | 10,000 ft |
+
+## Accounts & saving
+
+When you play Sky Dash as a claude.ai artifact while signed in, your claude.ai account **is** your game account: coins, owned skins, best distance, distance unlocks and your chosen skin are saved to a private per-player save that only you can read, so they follow you to any device. The menu shows **☁️ Signed in · progress saved to your account**.
+
+Playing signed out, or from this repository's `index.html` directly, you're a **guest**: progress is kept in your browser's local storage on that device only. When a guest later opens the game signed in, their device progress is merged into the account (skins and records are kept from both sides; the newer save decides the coin balance).
