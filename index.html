@@ -55,6 +55,27 @@
   #acct{font-size:13px;color:#3a4270;margin:8px auto 0;max-width:420px;line-height:1.35}
   #acct.on{color:#1d7a3a;font-weight:600}
   #lbPanel h1{color:#e0a800}
+  #trPanel h1{color:#b45cff}
+  #playRow{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
+  #playRow #dailyBtn{margin-top:14px;background:#1f9e55;box-shadow:0 4px 0 #157a40;padding:12px 18px}
+  #dailyLine{font-size:13px;color:#4a5170;margin-top:6px;min-height:16px}
+  #tierLine{font-size:14px;font-weight:700;color:#1d2340;margin-top:8px}
+  #tierLine .sub{font-weight:500;color:#8a90aa}
+  .btnrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  #lbTabs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0}
+  #lbTabs button{font:inherit;font-size:13px;font-weight:700;border:2px solid #dfe2ee;background:#f3f4fa;color:#1d2340;border-radius:999px;padding:4px 11px;cursor:pointer}
+  #lbTabs button.on{background:#e0a800;border-color:#e0a800;color:#fff}
+  #lbList .tier{font-size:14px}
+  #statGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:10px 0}
+  #statGrid div{background:#f3f4fa;border-radius:10px;padding:8px;font-size:12px;color:#8a90aa;font-weight:600}
+  #statGrid b{display:block;font-size:19px;color:#1d2340}
+  #trGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;text-align:left}
+  .tro{background:#f3f4fa;border:2px solid #dfe2ee;border-radius:12px;padding:8px 10px;display:flex;gap:8px;align-items:center}
+  .tro .ic{font-size:26px}
+  .tro .t{font-weight:700;font-size:14px;color:#1d2340}
+  .tro .d{font-size:11px;color:#8a90aa;font-weight:500}
+  .tro.no{opacity:.55}.tro.no .ic{filter:grayscale(1)}
+  .tro.got{border-color:#b45cff;background:#f6eeff}
   #lbList{list-style:none;padding:0;margin:10px 0;text-align:left;min-width:300px}
   #lbList li{display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:10px;font-weight:600;color:#1d2340;border:2px solid transparent}
   #lbList li:nth-child(odd){background:#f3f4fa}
@@ -81,6 +102,7 @@
     <div class="big" id="dist">0 ft</div>
     <div class="small" id="lvl">Level 1 · Troposphere</div>
     <div class="small" id="alt">Altitude 0 ft · gravity 100%</div>
+    <div class="small" id="rival"></div>
   </div>
   <div class="right">
     <div>🪙 <span id="coins">0</span></div>
@@ -98,12 +120,20 @@
     <button id="shopBack" class="shopbtn" style="background:#ff8a00;box-shadow:0 4px 0 #c26500">Back</button>
   </div>
   <div class="panel" id="lbPanel" style="display:none">
-    <h1>LEADERBOARD</h1>
-    <p id="lbMsg">Best distances</p>
+    <h1>LEADERBOARDS</h1>
+    <div id="lbTabs"></div>
+    <p id="lbMsg">Best scores</p>
     <ol id="lbList"></ol>
     <p id="lbNote"></p>
     <button class="shopbtn" id="lbToggle" style="display:none;background:#6b7394;box-shadow:0 4px 0 #474d66"></button>
     <button id="lbBack" class="shopbtn" style="background:#ff8a00;box-shadow:0 4px 0 #c26500">Back</button>
+  </div>
+  <div class="panel" id="trPanel" style="display:none">
+    <h1>TROPHIES</h1>
+    <p id="trMsg"></p>
+    <div id="statGrid"></div>
+    <div id="trGrid"></div>
+    <button id="trBack" class="shopbtn" style="background:#ff8a00;box-shadow:0 4px 0 #c26500">Back</button>
   </div>
   <div class="panel" id="mainPanel">
     <h1 id="title">SKY DASH</h1>
@@ -113,10 +143,12 @@
       <div id="skinRow"><button class="arrow" id="prevSkin" aria-label="Previous skin">◀</button><canvas id="skinPrev" width="88" height="104"></canvas><span class="nm" id="skinName"></span><button class="arrow" id="nextSkin" aria-label="Next skin">▶</button></div>
       <div id="skinPerk"></div>
       <button class="shopbtn" id="shopBtn">🛍 Skin shop · 🪙 <span id="bankA">0</span></button>
-      <button class="shopbtn" id="lbBtn" style="background:#e0a800;box-shadow:0 4px 0 #a37a00">🏆 Leaderboard</button>
+      <div id="tierLine"></div>
+      <div class="btnrow"><button class="shopbtn" id="lbBtn" style="background:#e0a800;box-shadow:0 4px 0 #a37a00">🏆 Leaderboards</button><button class="shopbtn" id="trBtn" style="background:#b45cff;box-shadow:0 4px 0 #7c33c4">🏅 Trophies <span id="trA"></span></button></div>
       <div id="acct">📱 Guest · progress saved on this device</div>
     </div>
-    <button id="play">Play</button>
+    <div id="playRow"><button id="play">Play</button><button id="dailyBtn" class="shopbtn">📅 Daily Challenge</button></div>
+    <div id="dailyLine"></div>
     <p class="hint"><kbd>Space</kbd> / <kbd>↑</kbd> / tap to jump · jump again in mid-air to double-jump · hold for higher jumps · dodge monsters and spiky balls, or stomp monsters from above · grab glowing power-ups (10 kinds · the ULTRA RARE jetpack flies you up a whole layer!) · coins go to your bank for the skin shop · <kbd>P</kbd> pause · <kbd>←</kbd><kbd>→</kbd> switch skin</p>
   </div>
 </div>
@@ -267,7 +299,7 @@ function saveProgress(){ try { localStorage.setItem('skydash_maxft', maxFt); loc
 // Without it (signed out, or the plain GitHub copy) progress stays in localStorage.
 let cloudRef = null, cloudReady = false, cloudBusy = false, cloudAgain = false;
 function setAcct(txt, on){ const a = document.getElementById('acct'); if (a){ a.textContent = txt; a.className = on ? 'on' : ''; } }
-function packSave(){ return {v:1, t:saveT, bank, owned:[...owned], maxFt, best, lb:lbOn, char:CHARS[charIdx] ? CHARS[charIdx].name : ''}; }
+function packSave(){ return {v:1, t:saveT, bank, owned:[...owned], maxFt, best, lb:lbOn, comp:{...comp, ach:[...comp.ach]}, char:CHARS[charIdx] ? CHARS[charIdx].name : ''}; }
 async function cloudPush(){
   if (!cloudRef || !cloudReady) return;           // never write before the first real read
   if (cloudBusy){ cloudAgain = true; return; }    // one write at a time
@@ -284,6 +316,7 @@ function applyCloud(d){
   if (Array.isArray(d.owned)) for (const n of d.owned) if (typeof n === 'string' && CHARS.some(c => c.name === n) && !owned.has(n)){ owned.add(n); changed = true; }
   if (+d.maxFt > maxFt){ maxFt = +d.maxFt; changed = true; }
   if (+d.best > best){ best = +d.best; hud.best.textContent = best; try { localStorage.setItem('skydash_best_ft', best); } catch(e) {} }
+  if (d.comp && typeof d.comp === 'object') mergeComp(d.comp);
   if (+d.t > saveT){
     if (Number.isFinite(+d.bank) && +d.bank >= 0) bank = Math.floor(+d.bank);
     const ci = CHARS.findIndex(c => c.name === d.char);
@@ -296,82 +329,292 @@ function applyCloud(d){
   if (state !== 'play') buildPicker();
   return changed;
 }
-// ---------- leaderboard ----------
-// Shared: leaderboard/<player id> = {best, t}. Everyone who can open the game reads it;
-// each player writes only their own entry. Only ids are stored; names come from user.profiles().
-let lbRef = null, lbUser = null, myId = null, lbRows = [], lbOpen = false, lbState = 'off', lbPosted = -1, lbBusy = false, lbAgain = false, lbErr = '', lbTok = 0;
+// ---------- competitive: stats, trophies, ranks ----------
+const num = v => { v = Math.floor(+v); return Number.isFinite(v) && v >= 0 && v < 1e9 ? v : 0; };
+const dkey = v => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) ? v : '';
+let comp = {coinsRun:0, stompsRun:0, day:'', dayBest:0, dayTries:0, week:'', weekBest:0, runs:0, distTot:0, coinsTot:0, stompsTot:0, jets:0, passes:0, ach:[]};
+function cleanComp(c){
+  const o = {};
+  for (const k of ['coinsRun', 'stompsRun', 'dayBest', 'dayTries', 'weekBest', 'runs', 'distTot', 'coinsTot', 'stompsTot', 'jets', 'passes']) o[k] = num(c[k]);
+  o.day = dkey(c.day); o.week = dkey(c.week);
+  o.ach = Array.isArray(c.ach) ? c.ach.filter(id => TROPHIES.some(t => t.id === id)) : [];
+  return o;
+}
+function mergeComp(c){                   // keep the best of both sides
+  c = cleanComp(c);
+  for (const k of ['coinsRun', 'stompsRun', 'runs', 'distTot', 'coinsTot', 'stompsTot', 'jets', 'passes']) comp[k] = Math.max(comp[k], c[k]);
+  if (c.day > comp.day){ comp.day = c.day; comp.dayBest = c.dayBest; comp.dayTries = c.dayTries; }
+  else if (c.day === comp.day){ comp.dayBest = Math.max(comp.dayBest, c.dayBest); comp.dayTries = Math.max(comp.dayTries, c.dayTries); }
+  if (c.week > comp.week){ comp.week = c.week; comp.weekBest = c.weekBest; }
+  else if (c.week === comp.week) comp.weekBest = Math.max(comp.weekBest, c.weekBest);
+  comp.ach = [...new Set([...comp.ach, ...c.ach])];
+  saveComp();
+}
+function saveComp(){ try { localStorage.setItem('skydash_comp', JSON.stringify(comp)); } catch(e) {} }
+
+const TIERS = [
+  {min:0,     name:'Bronze',   icon:'🟤'},
+  {min:1000,  name:'Silver',   icon:'⚪'},
+  {min:2500,  name:'Gold',     icon:'🟡'},
+  {min:5000,  name:'Platinum', icon:'💠'},
+  {min:8000,  name:'Diamond',  icon:'💎'},
+  {min:12000, name:'Master',   icon:'🔮'},
+  {min:20000, name:'Legend',   icon:'🌟'},
+];
+const tierOf = sc => { let t = TIERS[0]; for (const T of TIERS) if (sc >= T.min) t = T; return t; };
+
+const TROPHIES = [
+  {id:'first',  icon:'🚀', name:'Lift-off',        desc:'Finish your first run',                    ok:() => comp.runs >= 1},
+  {id:'ft1k',   icon:'☁️', name:'Cloud Walker',    desc:'Reach 1,000 ft in one run',                ok:r => r.ft >= 1000},
+  {id:'ft3k',   icon:'🎈', name:'Stratonaut',      desc:'Reach 3,000 ft, the stratosphere',         ok:r => r.ft >= 3000},
+  {id:'ft6k',   icon:'🌌', name:'Kármán Line',     desc:'Reach space at 6,000 ft',                  ok:r => r.ft >= 6000},
+  {id:'ft10k',  icon:'🌕', name:'Moonshot',        desc:'Reach 10,000 ft in one run',               ok:r => r.ft >= 10000},
+  {id:'c50',    icon:'🪙', name:'Pocket Money',    desc:'Grab 50 coins in one run',                 ok:r => r.coins >= 50},
+  {id:'c150',   icon:'💰', name:'Treasure Hunter', desc:'Grab 150 coins in one run',                ok:r => r.coins >= 150},
+  {id:'s10',    icon:'👟', name:'Stomper',         desc:'Stomp 10 monsters in one run',             ok:r => r.stomps >= 10},
+  {id:'s100',   icon:'💥', name:'Monster Masher',  desc:'Stomp 100 monsters in total',              ok:() => comp.stompsTot >= 100},
+  {id:'jet',    icon:'🧑‍🚀', name:'Rocketeer',       desc:'Ride the ULTRA RARE jetpack',              ok:() => comp.jets >= 1},
+  {id:'p5',     icon:'⚡', name:'Powered Up',      desc:'Grab 5 power-ups in one run',              ok:r => r.pw >= 5},
+  {id:'zen',    icon:'🧘', name:'Minimalist',      desc:'Reach 1,000 ft without grabbing a coin',  ok:r => r.ft >= 1000 && r.coins === 0},
+  {id:'buy1',   icon:'🛍', name:'First Purchase',  desc:'Buy a skin from the shop',                 ok:() => owned.size >= 1},
+  {id:'own10',  icon:'👕', name:'Wardrobe',        desc:'Own 10 shop skins',                        ok:() => owned.size >= 10},
+  {id:'rich',   icon:'🏦', name:'Saver',           desc:'Have 10,000 coins in the bank',            ok:() => bank >= 10000},
+  {id:'r25',    icon:'🔁', name:'Regular',         desc:'Play 25 runs',                             ok:() => comp.runs >= 25},
+  {id:'r100',   icon:'🏃', name:'Marathoner',      desc:'Play 100 runs',                            ok:() => comp.runs >= 100},
+  {id:'d50k',   icon:'🗺', name:'Globetrotter',    desc:'Travel 50,000 ft in total',                ok:() => comp.distTot >= 50000},
+  {id:'daily',  icon:'📅', name:'Daily Dasher',    desc:'Play a Daily Challenge',                   ok:r => !!r.daily},
+  {id:'gold',   icon:'🟡', name:'Gold Rank',       desc:'Reach Gold rank (2,500 best score)',       ok:() => best >= 2500},
+  {id:'diam',   icon:'💎', name:'Diamond Rank',    desc:'Reach Diamond rank (8,000 best score)',    ok:() => best >= 8000},
+  {id:'pass',   icon:'🏎', name:'Overtaker',       desc:'Pass another player\'s best during a run', ok:() => comp.passes >= 1},
+  {id:'podium', icon:'🏆', name:'Podium',          desc:'Be top 3 on the all-time board',           ok:() => { const r = rankOn('all').rank; return r > 0 && r <= 3 && rankOn('all').of >= 4; }},
+  {id:'champ',  icon:'👑', name:'Champion',        desc:'Be #1 on the all-time board (3+ players)', ok:() => rankOn('all').rank === 1 && rankOn('all').of >= 3},
+  {id:'dchamp', icon:'🥇', name:'Daily Champion',  desc:'Top today\'s Daily board (3+ players)',     ok:() => rankOn('day').rank === 1 && rankOn('day').of >= 3},
+];
+try { const c = JSON.parse(localStorage.getItem('skydash_comp') || 'null'); if (c) comp = cleanComp(c); } catch(e) {}
+let newTrophies = [];
+function checkTrophies(r){
+  const got = [];
+  for (const t of TROPHIES){
+    if (comp.ach.includes(t.id)) continue;
+    let ok = false; try { ok = t.ok(r || {}); } catch(e) {}
+    if (ok){ comp.ach.push(t.id); got.push(t); }
+  }
+  if (got.length) saveComp();
+  return got;
+}
+
+let runJet = false, runPassed = 0, runInfo = null, rankBefore = {}, tierBefore = null;
+function recordRun(sc){
+  const ft = feet(pl.x), wk = weekKey();
+  comp.runs++; comp.distTot += ft; comp.coinsTot += coinCount; comp.stompsTot += stomps;
+  comp.coinsRun = Math.max(comp.coinsRun, coinCount); comp.stompsRun = Math.max(comp.stompsRun, stomps);
+  if (runJet) comp.jets++;
+  comp.passes += runPassed;
+  if (comp.week !== wk){ comp.week = wk; comp.weekBest = 0; }
+  comp.weekBest = Math.max(comp.weekBest, sc);
+  if (dailyRun){
+    if (comp.day !== runDay){ comp.day = runDay; comp.dayBest = 0; comp.dayTries = 0; }
+    comp.dayTries++; comp.dayBest = Math.max(comp.dayBest, sc);
+  }
+  runInfo = {ft, coins:coinCount, stomps, pw:pwCount, daily:dailyRun, score:sc};
+  newTrophies = checkTrophies(runInfo);
+  saveComp();
+}
+
+// ---------- leaderboards ----------
+// Shared: leaderboard/<player id> = one entry per player with their records. Everyone who can open
+// the game reads it; each player writes only their own entry. Only ids are stored; names come from user.profiles().
+let lbRef = null, lbUser = null, myId = null, lbRows = [], lbOpen = false, lbState = 'off', lbPosted = null, lbBusy = false, lbAgain = false, lbErr = '', lbTok = 0, lbTab = 'all';
 let lbOn = true; try { lbOn = localStorage.getItem('skydash_lb') !== '0'; } catch(e) {}
-const okFt = v => Number.isFinite(v) && v >= 0 && v < 1e7;
+const BOARDS = [
+  {id:'all',      tab:'All-time',  title:'Best score of all time',            val:r => r.best},
+  {id:'day',      tab:'📅 Daily',   title:'Today\'s Daily Challenge',          val:r => r.day === dayKey() ? r.dayBest : 0},
+  {id:'week',     tab:'This week', title:'Best score this week',              val:r => r.week === weekKey() ? r.weekBest : 0},
+  {id:'coins',    tab:'Coins',     title:'Most coins in one run',             val:r => r.coins,    unit:' 🪙'},
+  {id:'stomps',   tab:'Stomps',    title:'Most monsters stomped in one run',  val:r => r.stomps,   unit:' 👟'},
+  {id:'skins',    tab:'Skins',     title:'Most skins collected',              val:r => r.skins,    unit:' skins'},
+  {id:'trophies', tab:'Trophies',  title:'Most trophies earned',              val:r => r.trophies, unit:' 🏅'},
+];
+function cleanRow(id, x){
+  x = x || {};
+  return {id, best:num(x.best), coins:num(x.coins), stomps:num(x.stomps), skins:Math.min(num(x.skins), CHARS.length),
+          trophies:Math.min(num(x.trophies), TROPHIES.length), day:dkey(x.day), dayBest:num(x.dayBest), week:dkey(x.week), weekBest:num(x.weekBest)};
+}
+function myEntry(){
+  const wk = weekKey(), dy = dayKey();
+  return {best, coins:comp.coinsRun, stomps:comp.stompsRun, skins:CHARS.filter((c, i) => isUnlocked(i)).length, trophies:comp.ach.length,
+          day:comp.day, dayBest:comp.day === dy ? comp.dayBest : 0, week:comp.week, weekBest:comp.week === wk ? comp.weekBest : 0};
+}
+// everyone's rows, with your own row taken from this device so it is up to date at once
+function allRows(){
+  const rows = lbRows.filter(r => r.id !== myId);
+  if (myId && lbOn && lbState !== 'off') rows.push({id:myId, ...myEntry()});
+  return rows;
+}
+function ranked(boardId){
+  const B = BOARDS.find(b => b.id === boardId);
+  return allRows().map(r => ({r, v:B.val(r)})).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
+}
+function rankOn(boardId){
+  if (!myId || !lbOn) return {rank:0, of:0};
+  const L = ranked(boardId); return {rank:L.findIndex(x => x.r.id === myId) + 1, of:L.length};
+}
 function lbSubscribe(db){
   if (lbState !== 'off') return;   // subscribe once
   lbState = 'loading';
   const timer = setTimeout(() => { if (lbState === 'loading'){ lbState = 'slow'; renderLb(); } }, 10000);
-  db.collection('leaderboard').orderBy('best', 'desc').limit(50).onSnapshot(snap => {
-    lbRows = snap.docs.map(d => ({id: d.id, best: Math.floor(+(d.data() || {}).best)})).filter(r => okFt(r.best) && r.best > 0);
+  db.collection('leaderboard').limit(1000).onSnapshot(snap => {
+    lbRows = snap.docs.map(d => cleanRow(d.id, d.data()));
     if (!snap.metadata.fromCache){ clearTimeout(timer); lbState = 'ok'; }
-    renderLb();
+    renderLb(); if (state !== 'play') renderMenuComp();
   }, () => { clearTimeout(timer); lbState = 'err'; renderLb(); });
 }
 async function lbLoadMine(){
   if (!lbRef) return;
-  try { const s = await lbRef.get(); if (!s.metadata.fromCache) lbPosted = s.exists ? (+(s.data() || {}).best || 0) : 0; } catch(e) {}
+  try {
+    const s = await lbRef.get();
+    if (!s.metadata.fromCache){ const r = cleanRow('', s.data()); delete r.id; lbPosted = s.exists ? JSON.stringify(r) : 'none'; }
+  } catch(e) {}
   lbPush();
 }
 async function lbPush(){
-  if (!lbRef || !cloudReady || lbPosted < 0) return;   // only after we know what's posted
+  if (!lbRef || !cloudReady || lbPosted === null) return;   // only after we know what's posted
   if (lbBusy){ lbAgain = true; return; }
   lbBusy = true;
   try {
-    if (!lbOn){ if (lbPosted > 0){ await lbRef.delete(); lbPosted = 0; } }
-    else if (best > lbPosted && okFt(best)){ await lbRef.set({best, t: Date.now()}); lbPosted = best; }
+    if (!lbOn){ if (lbPosted !== 'none'){ await lbRef.delete(); lbPosted = 'none'; } }
+    else {
+      const e = myEntry(), key = JSON.stringify(e);
+      if (key !== lbPosted && (e.best > 0 || e.trophies > 0)){ await lbRef.set({...e, t: Date.now()}); lbPosted = key; }
+    }
     lbErr = '';
   } catch(e){
-    if (e && e.code === 'invalid_argument'){ lbRef = null; lbErr = 'Your access to this game can\'t post scores, but you can still see the board.'; }
-    else lbErr = 'Couldn\'t update the leaderboard just now. It will try again after your next run.';
+    if (e && e.code === 'invalid_argument'){ lbRef = null; lbErr = 'Your access to this game can\'t post scores, but you can still see the boards.'; }
+    else lbErr = 'Couldn\'t update the leaderboards just now. They will try again after your next run.';
   }
   lbBusy = false;
   if (lbAgain){ lbAgain = false; lbPush(); }
   renderLb();
 }
-function openLb(){ lbOpen = true; $('mainPanel').style.display = 'none'; $('lbPanel').style.display = ''; renderLb(); }
-function closeLb(){ lbOpen = false; $('lbPanel').style.display = 'none'; $('mainPanel').style.display = ''; }
+function openLb(tab){ if (tab) lbTab = tab; lbOpen = true; $('mainPanel').style.display = 'none'; $('lbPanel').style.display = ''; renderLb(); }
+function closeLb(){ lbOpen = false; $('lbPanel').style.display = 'none'; $('mainPanel').style.display = ''; buildPicker(); }
 async function renderLb(){
   if (!lbOpen) return;
-  const tok = ++lbTok, list = $('lbList'), msg = $('lbMsg'), note = $('lbNote'), tg = $('lbToggle');
+  const tok = ++lbTok, list = $('lbList'), msg = $('lbMsg'), note = $('lbNote'), tg = $('lbToggle'), tabs = $('lbTabs');
+  tabs.replaceChildren(...BOARDS.map(B => {
+    const b = document.createElement('button'); b.textContent = B.tab; if (B.id === lbTab) b.className = 'on';
+    b.addEventListener('click', e => { e.stopPropagation(); lbTab = B.id; renderLb(); });
+    return b;
+  }));
   if (lbState === 'off'){
-    msg.textContent = 'Sign in to claude.ai and open Sky Dash there to see the leaderboard and post your best distance.';
+    msg.textContent = 'Sign in to claude.ai and open Sky Dash there to see the leaderboards and post your scores.';
     list.replaceChildren(); note.textContent = ''; tg.style.display = 'none'; return;
   }
-  const rows = lbRows.slice();
-  const ps = lbUser && rows.length ? await lbUser.profiles(rows.map(r => r.id)) : {};
+  const B = BOARDS.find(b => b.id === lbTab), L = ranked(lbTab), top = L.slice(0, 50);
+  const ids = top.map(x => x.r.id);
+  const ps = lbUser && ids.length ? await lbUser.profiles(ids) : {};
   if (tok !== lbTok) return;   // a newer render started
-  msg.textContent = lbState === 'err' ? 'Couldn\'t load the leaderboard.' : lbState === 'loading' ? 'Loading…'
-    : rows.length ? (lbState === 'slow' ? 'Best distances (may be out of date)' : 'Top ' + rows.length + ' best distances')
-    : 'No scores yet. Be the first!';
-  const medal = ['🥇', '🥈', '🥉'], items = [];
-  const li = (rank, r, me) => {
-    const el = document.createElement('li'); if (me) el.className = 'me';
-    const rk = document.createElement('span'); rk.className = 'rk'; rk.textContent = rank < 3 && rank >= 0 ? medal[rank] : rank >= 0 ? '#' + (rank + 1) : '–';
-    const p = ps[r.id], img = document.createElement('img'); img.alt = ''; if (p && p.avatarUrl) img.src = p.avatarUrl;
+  msg.textContent = lbState === 'err' ? 'Couldn\'t load the leaderboards.' : lbState === 'loading' ? 'Loading…'
+    : B.title + (L.length ? ' · ' + L.length + (L.length === 1 ? ' player' : ' players') : '') + (lbState === 'slow' ? ' (may be out of date)' : '')
+      + (L.length ? '' : lbTab === 'day' ? ' · nobody has played today\'s yet. Be the first!' : ' · no scores yet. Be the first!');
+  const medal = ['🥇', '🥈', '🥉'];
+  const items = top.map((x, i) => {
+    const me = x.r.id === myId, el = document.createElement('li'); if (me) el.className = 'me';
+    const rk = document.createElement('span'); rk.className = 'rk'; rk.textContent = i < 3 ? medal[i] : '#' + (i + 1);
+    const p = ps[x.r.id], img = document.createElement('img'); img.alt = ''; if (p && p.avatarUrl) img.src = p.avatarUrl;
+    const tier = document.createElement('span'); tier.className = 'tier'; const T = tierOf(x.r.best); tier.textContent = T.icon; tier.title = T.name + ' rank';
     const who = document.createElement('span'); who.className = 'who'; who.textContent = me ? 'You' : (p && p.name) || 'Player';
-    const ft = document.createElement('span'); ft.className = 'ft'; ft.textContent = r.best.toLocaleString() + ' ft';
-    el.append(rk); if (img.src) el.append(img); el.append(who, ft); return el;
-  };
-  rows.forEach((r, i) => items.push(li(i, r, r.id === myId)));
-  if (myId && lbOn && best > 0 && !rows.some(r => r.id === myId)){
-    const g = document.createElement('li'); g.className = 'gap'; g.textContent = '⋯'; items.push(g);
-    items.push(li(-1, {id: myId, best}, true));
+    const ft = document.createElement('span'); ft.className = 'ft'; ft.textContent = x.v.toLocaleString() + (B.unit === ' skins' && x.v === 1 ? ' skin' : B.unit || '');
+    el.append(rk); if (img.src) el.append(img); el.append(tier, who, ft); return el;
+  });
+  const mine = L.findIndex(x => x.r.id === myId);
+  if (mine >= 50){
+    const g = document.createElement('li'); g.className = 'gap'; g.textContent = '⋯ you are #' + (mine + 1) + ' ⋯'; items.push(g);
   }
   list.replaceChildren(...items);
-  if (!myId){ note.textContent = 'You can see the board, but your account here has no player id, so you can\'t post.'; tg.style.display = 'none'; return; }
-  note.textContent = lbErr || (lbOn ? 'Your claude.ai name and best distance are shown here to everyone who can open this game.'
-                                     : 'You\'re hidden from the leaderboard. Your best is still saved to your account.');
+  if (!myId){ note.textContent = 'You can see the boards, but your account here has no player id, so you can\'t post.'; tg.style.display = 'none'; return; }
+  note.textContent = lbErr || (lbOn ? 'Your claude.ai name and records are shown here to everyone who can open this game.'
+                                     : 'You\'re hidden from the leaderboards. Your records are still saved to your account.');
   tg.style.display = lbRef ? '' : 'none';
-  tg.textContent = lbOn ? 'Hide me from the leaderboard' : 'Show me on the leaderboard';
+  tg.textContent = lbOn ? 'Hide me from the leaderboards' : 'Show me on the leaderboards';
 }
 function toggleLb(){
   lbOn = !lbOn; try { localStorage.setItem('skydash_lb', lbOn ? '1' : '0'); } catch(e) {}
   touch(); renderLb();
+}
+
+// ---------- rivals: chase the next player above you during a run ----------
+let rivals = [], rivalNames = {}, rivalIdx = 0;
+function setupRivals(){
+  rankBefore = {all:rankOn('all'), day:rankOn('day')}; tierBefore = tierOf(best);
+  const L = ranked(dailyRun ? 'day' : 'all').filter(x => x.r.id !== myId);
+  rivals = L.map(x => ({id:x.r.id, v:x.v})).sort((a, b) => a.v - b.v); rivalIdx = 0;
+  if (lbUser && rivals.length) lbUser.profiles(rivals.map(r => r.id)).then(ps => { for (const id in ps) rivalNames[id] = ps[id].name || 'a player'; });
+  if (hud.rival) hud.rival.textContent = '';
+}
+function stepRivals(){
+  if (!rivals.length){ hud.rival.textContent = dailyRun ? '📅 Daily Challenge · ' + runDay : ''; return; }
+  const sc = score();
+  while (rivalIdx < rivals.length && sc > rivals[rivalIdx].v){
+    const r = rivals[rivalIdx++]; runPassed++;
+    unlockBanner = {t:2.8, text:'OVERTAKE!', sub:'You passed ' + (rivalNames[r.id] || 'a player') + '!', ch:CHARS[charIdx]};
+    sfx.unlock();
+  }
+  const pre = dailyRun ? '📅 Daily · ' : '';
+  if (rivalIdx >= rivals.length) hud.rival.textContent = pre + '👑 Ahead of everyone!';
+  else { const r = rivals[rivalIdx]; hud.rival.textContent = pre + '🎯 Next: ' + (rivalNames[r.id] || 'a player') + ' · ' + r.v.toLocaleString() + ' (' + (r.v - sc + 1).toLocaleString() + ' to go)'; }
+}
+
+// ---------- menu & game-over pieces ----------
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+function compRows(){
+  let h = '';
+  const T = tierOf(best);
+  if (tierBefore && T.min > tierBefore.min) h += `<div class="row"><span>Rank up!</span><span class="new">${T.icon} ${esc(T.name)}</span></div>`;
+  if (dailyRun) h += `<div class="row"><span>Today's Daily best</span><span>${comp.dayBest.toLocaleString()} · try ${comp.dayTries}</span></div>`;
+  for (const [id, label] of [['all', 'All-time rank'], ['day', 'Daily rank']]){
+    if (id === 'day' && !dailyRun) continue;
+    const r = rankOn(id), b = rankBefore[id] || {rank:0};
+    if (!r.rank) continue;
+    const up = b.rank ? b.rank - r.rank : 0;
+    h += `<div class="row"><span>${label}</span><span${up > 0 ? ' class="new"' : ''}>#${r.rank} of ${r.of}${up > 0 ? ' ▲' + up : ''}</span></div>`;
+  }
+  if (runPassed) h += `<div class="row"><span>Players overtaken</span><span class="new">${runPassed}</span></div>`;
+  if (newTrophies.length) h += `<div class="row"><span>New trophies</span><span class="new">${newTrophies.length === 1 ? newTrophies[0].icon + ' ' + esc(newTrophies[0].name) : newTrophies.length + ' · ' + newTrophies.map(t => t.icon).join('')}</span></div>`;
+  return h;
+}
+function renderMenuComp(){
+  const T = tierOf(best), nx = TIERS[TIERS.indexOf(T) + 1], tl = $('tierLine');
+  if (tl){
+    tl.textContent = T.icon + ' ' + T.name + ' rank ';
+    const sub = document.createElement('span'); sub.className = 'sub';
+    const r = rankOn('all');
+    sub.textContent = (nx ? '· ' + (nx.min - best).toLocaleString() + ' to ' + nx.name : '· the top rank!') + (r.rank ? ' · #' + r.rank + ' of ' + r.of + ' all-time' : '');
+    tl.append(sub);
+  }
+  const dl = $('dailyLine');
+  if (dl){
+    const today = comp.day === dayKey(), r = rankOn('day');
+    dl.textContent = today ? '📅 Today\'s Daily: best ' + comp.dayBest.toLocaleString() + ' after ' + comp.dayTries + (comp.dayTries === 1 ? ' try' : ' tries') + (r.rank ? ' · #' + r.rank + ' of ' + r.of : '')
+                           : '📅 Today\'s Daily Challenge: the same course for every player. New one each day.';
+  }
+  const ta = $('trA'); if (ta) ta.textContent = comp.ach.length + '/' + TROPHIES.length;
+}
+let trOpen = false;
+function openTr(){ trOpen = true; $('mainPanel').style.display = 'none'; $('trPanel').style.display = ''; renderTr(); }
+function closeTr(){ trOpen = false; $('trPanel').style.display = 'none'; $('mainPanel').style.display = ''; buildPicker(); }
+function renderTr(){
+  $('trMsg').textContent = comp.ach.length + ' of ' + TROPHIES.length + ' trophies earned';
+  const stats = [['Runs', comp.runs], ['Total distance', comp.distTot.toLocaleString() + ' ft'], ['Coins collected', comp.coinsTot], ['Monsters stomped', comp.stompsTot],
+                 ['Best score', best], ['Most coins in a run', comp.coinsRun], ['Most stomps in a run', comp.stompsRun], ['Jetpack rides', comp.jets], ['Players overtaken', comp.passes]];
+  $('statGrid').replaceChildren(...stats.map(([k, v]) => { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = v.toLocaleString(); d.append(b, k); return d; }));
+  $('trGrid').replaceChildren(...TROPHIES.map(t => {
+    const got = comp.ach.includes(t.id), d = document.createElement('div'); d.className = 'tro ' + (got ? 'got' : 'no');
+    const ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = t.icon;
+    const w = document.createElement('div'), n = document.createElement('div'), ds = document.createElement('div');
+    n.className = 't'; n.textContent = t.name; ds.className = 'd'; ds.textContent = (got ? '✓ ' : '') + t.desc; w.append(n, ds);
+    d.append(ic, w); return d;
+  }));
 }
 async function cloudInit(){
   if (!window.claude || !window.claude.use){
@@ -421,10 +664,17 @@ const POWERS = {
 };
 // drop weights (out of 100). The jetpack is 3%, or 10% while wearing a skin with the jetpack perk.
 const POW_W = {magnet:17, double:15, jump:13, shield:18, slow:12, shrink:10, star:7, gold:5};
-const jetChance = () => CHARS[charIdx].perk === 'jet' ? 0.10 : 0.03;
+const jetChance = () => !dailyRun && CHARS[charIdx].perk === 'jet' ? 0.10 : 0.03;   // the Daily Challenge is the same for everyone
+// level generation uses its own random stream, so the Daily Challenge can replay the exact same course for everyone
+function mulberry(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+let gr = Math.random, dailyRun = false, runDay = '', mode = 'normal';
+const grand = (a, b) => a + gr()*(b - a);
+const dayKey = () => new Date().toISOString().slice(0, 10);                 // UTC, so everyone shares the same day
+function weekKey(){ const t = new Date(); t.setUTCDate(t.getUTCDate() - (t.getUTCDay() + 6) % 7); return t.toISOString().slice(0, 10); }  // Monday (UTC)
+const seedOf = str => { let h = 2166136261; for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
 function rollPower(){
-  if (Math.random() < jetChance()) return 'jet';
-  const tot = Object.values(POW_W).reduce((a, b) => a + b, 0); let r = Math.random() * tot;
+  if (gr() < jetChance()) return 'jet';
+  const tot = Object.values(POW_W).reduce((a, b) => a + b, 0); let r = gr() * tot;
   for (const [k, wgt] of Object.entries(POW_W)){ r -= wgt; if (r < 0) return k; }
   return 'magnet';
 }
@@ -434,14 +684,16 @@ let best = 0;
 try { best = +localStorage.getItem('skydash_best_ft') || 0; } catch(e) {}
 
 const $ = id => document.getElementById(id);
-const hud = {dist:$('dist'), lvl:$('lvl'), alt:$('alt'), coins:$('coins'), best:$('best')};
+const hud = {dist:$('dist'), lvl:$('lvl'), alt:$('alt'), coins:$('coins'), best:$('best'), rival:$('rival')};
 hud.best.textContent = best;
 
 function reset(){
+  dailyRun = mode === 'daily'; runDay = dayKey();
+  gr = dailyRun ? mulberry(seedOf('skydash-daily-' + runDay)) : Math.random;
   plats = [mkPlat(-400, 400, 1400, 'normal')];
   coins = []; parts = []; trail = []; newUnlocks = [];
   pl = {x:0, y:360, w:32, h:40, vy:0, prevY:360, ground:plats[0], jumps:0, inv:0, coyote:0, buffer:0, held:false, sx:1, sy:1, spin:0};
-  camX = pl.x - W*0.28; time = 0; coinCount = 0; stomps = 0; floats = []; items = []; pw = {magnet:0, shield:0, star:0, jet:0, double:0, jump:0, slow:0, shrink:0}; pwBanner = {t:0}; flash = 0; pwCount = 0; level = 1; shake = 0; banner = {t:0, text:''}; unlockBanner = {t:0};
+  camX = pl.x - W*0.28; time = 0; coinCount = 0; stomps = 0; floats = []; items = []; runJet = false; runPassed = 0; setupRivals(); pw = {magnet:0, shield:0, star:0, jet:0, double:0, jump:0, slow:0, shrink:0}; pwBanner = {t:0}; flash = 0; pwCount = 0; level = 1; shake = 0; banner = {t:0, text:''}; unlockBanner = {t:0};
   theme = LAYERS[0];
   while (lastEnd() < camX + W + 800) genNext();
 }
@@ -457,38 +709,38 @@ function genNext(){
   const sz = spaceAt(sx);
   const air = 2 * (-JUMP*jumpMul(sz)) / (GRAV*gravMul(sz)); // time for a single jump to land at the same height
   const reach = sp * air * 0.8;                   // safe single-jump horizontal reach
-  let gap = rand(55 + 40*d, 85 + (reach - 85) * (0.3 + 0.45*d));
-  let ny = clamp(last.baseY + rand(-1,1) * (25 + 70*d), 240, 470);
+  let gap = grand(55 + 40*d, 85 + (reach - 85) * (0.3 + 0.45*d));
+  let ny = clamp(last.baseY + grand(-1,1) * (25 + 70*d), 240, 470);
   if (ny < last.baseY - 95) ny = last.baseY - 95;
   if (ny < last.baseY - 40) gap *= 0.8;           // jumping upward covers less ground
 
-  const p = mkPlat(sx + gap, ny, rand(lerp(460,200,d), lerp(800,400,d)), 'normal');
-  const r = Math.random();
+  const p = mkPlat(sx + gap, ny, grand(lerp(460,200,d), lerp(800,400,d)), 'normal');
+  const r = gr();
   const pMove = d > 0.3 ? 0.08 + 0.12*d : 0;
   const pCrumble = d > 0.45 ? 0.06 + 0.1*d : 0;
 
   if (r < pMove){
-    p.type = 'moving'; p.w = rand(150, 230);
-    p.amp = rand(30, 50 + 50*d); p.spd = rand(1.2, 1.8 + 1.2*d); p.ph = rand(0, Math.PI*2);
+    p.type = 'moving'; p.w = grand(150, 230);
+    p.amp = grand(30, 50 + 50*d); p.spd = grand(1.2, 1.8 + 1.2*d); p.ph = grand(0, Math.PI*2);
     p.baseY = clamp(p.baseY, 240 + p.amp*0.5, 470 - p.amp*0.5); p.y = p.prevY = p.baseY;
   } else if (r < pMove + pCrumble){
-    p.type = 'crumble'; p.w = rand(130, 220);
+    p.type = 'crumble'; p.w = grand(130, 220);
   } else {
     // spikes
-    if (d > 0.05 && p.w > 260 && Math.random() < 0.18 + 0.4*d){
-      const n = 1 + Math.floor(Math.random() * (1 + 3*d));
-      const sw = n * 28, x0 = rand(120, p.w - 120 - sw);
+    if (d > 0.05 && p.w > 260 && gr() < 0.18 + 0.4*d){
+      const n = 1 + Math.floor(gr() * (1 + 3*d));
+      const sw = n * 28, x0 = grand(120, p.w - 120 - sw);
       if (x0 > 100) p.spikes.push({x:x0, w:sw});
-      if (d > 0.5 && p.w > 560 && Math.random() < d*0.6){
-        const x1 = x0 + sw + rand(200, 280);
-        if (x1 + 56 < p.w - 90) p.spikes.push({x:x1, w:28 * (1 + Math.floor(Math.random()*2))});
+      if (d > 0.5 && p.w > 560 && gr() < d*0.6){
+        const x1 = x0 + sw + grand(200, 280);
+        if (x1 + 56 < p.w - 90) p.spikes.push({x:x1, w:28 * (1 + Math.floor(gr()*2))});
       }
     }
     // spinning saws (kept away from spikes so there's always a way through)
-    if (d > 0.5 && p.w > 260 && Math.random() < 0.1 + 0.35*(d - 0.5)){
-      const sxp = rand(110, p.w - 110);
+    if (d > 0.5 && p.w > 260 && gr() < 0.1 + 0.35*(d - 0.5)){
+      const sxp = grand(110, p.w - 110);
       if (!p.spikes.some(s => Math.abs((s.x + s.w/2) - sxp) < 170))
-        p.saws.push({x:sxp, h:rand(85,110), amp:rand(25,45), spd:rand(2,3.2 + 1.5*d), ph:rand(0, Math.PI*2)});
+        p.saws.push({x:sxp, h:grand(85,110), amp:grand(25,45), spd:grand(2,3.2 + 1.5*d), ph:grand(0, Math.PI*2)});
     }
     // monsters + spiky balls, each spaced far enough apart to land and jump again
     const pad = Math.max(200, sp*0.55);
@@ -497,34 +749,34 @@ function genNext(){
       !p.saws.some(s => Math.abs(s.x - x) < pad + r) &&
       !p.mons.some(m => Math.abs(m.x - x) < pad + r + (m.range || 0)) &&
       !p.balls.some(b => Math.abs(b.x - x) < pad + r + b.roll);
-    const tryPlace = (r, make) => { for (let k = 0; k < 4; k++){ const x = rand(110 + r, p.w - 110 - r); if (free(x, r)){ make(x); return; } } };
-    if (d > 0.04 && p.w > 300 && Math.random() < 0.14 + 0.22*d){            // walking monster: jump over it or stomp it
-      const range = rand(30, 70);
-      tryPlace(range, x => p.mons.push({kind:'blob', x, range, off:rand(-range, range), dir:Math.random() < .5 ? -1 : 1, spd:rand(40, 70 + 60*d)}));
+    const tryPlace = (r, make) => { for (let k = 0; k < 4; k++){ const x = grand(110 + r, p.w - 110 - r); if (free(x, r)){ make(x); return; } } };
+    if (d > 0.04 && p.w > 300 && gr() < 0.14 + 0.22*d){            // walking monster: jump over it or stomp it
+      const range = grand(30, 70);
+      tryPlace(range, x => p.mons.push({kind:'blob', x, range, off:grand(-range, range), dir:gr() < .5 ? -1 : 1, spd:grand(40, 70 + 60*d)}));
     }
-    if (d > 0.07 && p.w > 260 && Math.random() < 0.12 + 0.25*d){           // bat hovering at jump height: run under it, don't jump into it
-      tryPlace(0, x => p.mons.push({kind:'bat', x, h:rand(88, 112), amp:rand(8, 16), spd:rand(2.5, 4), ph:rand(0, Math.PI*2)}));
+    if (d > 0.07 && p.w > 260 && gr() < 0.12 + 0.25*d){           // bat hovering at jump height: run under it, don't jump into it
+      tryPlace(0, x => p.mons.push({kind:'bat', x, h:grand(88, 112), amp:grand(8, 16), spd:grand(2.5, 4), ph:grand(0, Math.PI*2)}));
     }
-    if (d > 0.02 && p.w > 240 && Math.random() < 0.15 + 0.22*d){           // little spiky ball, rolls back and forth later on
-      const roll = d > 0.35 ? rand(30, 60) : 0;
-      tryPlace(roll, x => p.balls.push({x, roll, spd:rand(1.5, 2.5), ph:rand(0, Math.PI*2)}));
+    if (d > 0.02 && p.w > 240 && gr() < 0.15 + 0.22*d){           // little spiky ball, rolls back and forth later on
+      const roll = d > 0.35 ? grand(30, 60) : 0;
+      tryPlace(roll, x => p.balls.push({x, roll, spd:grand(1.5, 2.5), ph:grand(0, Math.PI*2)}));
     }
-    if (sx > 1500 && p.w > 240 && Math.random() < 0.13)                    // power-up, floating a small hop above the ground
+    if (sx > 1500 && p.w > 240 && gr() < 0.13)                    // power-up, floating a small hop above the ground
       tryPlace(0, x => items.push({x: p.x + x, y: p.baseY - 78, kind: rollPower(), got:false}));
   }
   // high bat over a gap: only a careless double-jump hits it
-  if (d > 0.35 && gap > 150 && Math.random() < 0.1 + 0.15*d)
-    p.mons.push({kind:'bat', x:-gap/2, h:p.baseY - Math.min(last.baseY, p.baseY) + rand(240, 265) + 80*sz, amp:rand(14, 24), spd:rand(2, 3.5), ph:rand(0, Math.PI*2)});
+  if (d > 0.35 && gap > 150 && gr() < 0.1 + 0.15*d)
+    p.mons.push({kind:'bat', x:-gap/2, h:p.baseY - Math.min(last.baseY, p.baseY) + grand(240, 265) + 80*sz, amp:grand(14, 24), spd:grand(2, 3.5), ph:grand(0, Math.PI*2)});
   plats.push(p);
 
   // coins
-  if (Math.random() < 0.6){
+  if (gr() < 0.6){
     const n = 4, top = Math.min(last.baseY, p.baseY) - 70;
     for (let i = 0; i < n; i++){
       const t = (i + 1) / (n + 1);
       coins.push({x: sx + gap*t, y: top - Math.sin(Math.PI*t) * 70, got:false});
     }
-  } else if (p.type === 'normal' && Math.random() < 0.5 && p.spikes.length === 0 && p.saws.length === 0){
+  } else if (p.type === 'normal' && gr() < 0.5 && p.spikes.length === 0 && p.saws.length === 0){
     for (let i = 0; i < 5; i++) coins.push({x: p.x + p.w/2 + (i-2)*36, y: p.baseY - 60, got:false});
   }
 }
@@ -718,7 +970,7 @@ function update(dt){
   // power-up pickups
   for (const it of items){
     if (it.got || Math.abs(it.x - (pl.x + pl.w/2)) > 30 || Math.abs(it.y - (pl.y + pl.h/2)) > 34) continue;
-    it.got = true; pwCount++;
+    it.got = true; pwCount++; if (it.kind === 'jet') runJet = true;
     const P = POWERS[it.kind]; if (P.time) pw[it.kind] = P.time; sfx.power(it.kind);
     if (it.kind === 'gold') for (let k = 0; k < 40; k++) coins.push({x: pl.x + 260 + k*48, y: 170 + Math.sin(k*0.45)*55, got:false});
     if (it.kind === 'jet'){                           // fly to the start of the next layer (or the one after, if the next is very close)
@@ -772,6 +1024,7 @@ function update(dt){
   hud.lvl.textContent = 'Level ' + level + ' · ' + theme.name;
   hud.alt.textContent = 'Altitude ' + fmtAlt(realAlt(ft)) + ' · gravity ' + Math.round(gm*100) + '%';
   hud.coins.textContent = coinCount;
+  stepRivals();
 }
 
 function stepParticles(dt){
@@ -804,8 +1057,9 @@ function die(reason){
   const s = score(), isNew = s > best;
   if (isNew){ best = s; try { localStorage.setItem('skydash_best_ft', best); } catch(e) {} hud.best.textContent = best; }
   pl.deathReason = reason; pl.newBest = isNew;
-  bank += coinCount; saveBank();
-  saveProgress();
+  bank += coinCount;
+  recordRun(s);
+  saveBank(); saveProgress();
 }
 
 // ---------- rendering ----------
@@ -1417,6 +1671,7 @@ function showOverlay(title, msg, statsHTML, btn, picker = true){
   $('charsWrap').style.display = picker ? '' : 'none';
   if (shopOpen) closeShop();
   if (lbOpen) closeLb();
+  if (trOpen) closeTr();
   if (picker) buildPicker();
   overlay.classList.remove('hidden');
 }
@@ -1432,6 +1687,7 @@ function buildPicker(){
   $('skinName').textContent = ch.name;
   $('skinPerk').textContent = ch.perk ? '✨ Perk: ' + ch.perkText : '';
   $('bankA').textContent = bank.toLocaleString();
+  renderMenuComp();
   if (shopOpen) buildShop();
 }
 let shopOpen = false, confirmIdx = -1;
@@ -1474,7 +1730,7 @@ function tapSkin(i, el){
   }
   if (confirmIdx !== i){ confirmIdx = i; $('shopMsg').textContent = `Tap ${ch.name} again to buy it for 🪙 ${ch.price}.`; buildShop(); return; }
   ensureAudio(); bank -= ch.price; owned.add(ch.name); charIdx = i; confirmIdx = -1;
-  saveBank(); saveProgress(); sfx.unlock();
+  checkTrophies({}); saveBank(); saveProgress(); sfx.unlock();
   $('shopMsg').textContent = `You bought ${ch.name}! 🎉 It's now your skin.`;
   buildPicker();
 }
@@ -1497,7 +1753,7 @@ function pause(){
 function gameOver(){
   state = 'over';
   const ft = feet(pl.x);
-  showOverlay(pl.deathReason.toUpperCase(), pl.newBest ? 'New best score! 🎉' : 'Give it another go.',
+  showOverlay((dailyRun ? '📅 ' : '') + pl.deathReason.toUpperCase(), pl.newBest ? 'New best score! 🎉' : dailyRun ? 'Same course for everyone today. Can you beat it?' : 'Give it another go.',
     `<div class="row"><span>Distance</span><span>${ft.toLocaleString()} ft</span></div>
      <div class="row"><span>Coins</span><span>${coinCount} × 15</span></div>
      <div class="row"><span>Coin bank</span><span>+${coinCount} → 🪙 ${bank.toLocaleString()}</span></div>
@@ -1506,7 +1762,8 @@ function gameOver(){
      <div class="row"><span>Level reached</span><span>${level}</span></div>
      <div class="row"><span>Score</span><span class="${pl.newBest ? 'new' : ''}">${score()}</span></div>
      <div class="row"><span>Best</span><span>${best}</span></div>` +
-    (newUnlocks.length ? `<div class="row"><span>Unlocked</span><span class="new">${newUnlocks.join(', ')} ✨</span></div>` : ''), 'Play again');
+    (newUnlocks.length ? `<div class="row"><span>Unlocked</span><span class="new">${newUnlocks.join(', ')} ✨</span></div>` : '') +
+    compRows(), dailyRun ? 'Try the Daily again' : 'Play again');
 }
 
 function press(){ ensureAudio(); if (state === 'play'){ pl.buffer = 0.16; pl.held = true; } }
@@ -1518,6 +1775,7 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (shopOpen){ if (jumpKey || e.code === 'Escape') closeShop(); return; }
   if (lbOpen){ if (jumpKey || e.code === 'Escape') closeLb(); return; }
+  if (trOpen){ if (jumpKey || e.code === 'Escape') closeTr(); return; }
   if (jumpKey){
     if (state === 'play') press();
     else if (state === 'menu' || state === 'over' || state === 'pause') start();
@@ -1530,10 +1788,13 @@ addEventListener('keyup', e => { if (e.code === 'Space' || e.code === 'ArrowUp' 
 cv.addEventListener('pointerdown', e => { e.preventDefault(); press(); });
 addEventListener('pointerup', release);
 addEventListener('pointercancel', release);
-$('play').addEventListener('click', start);
+$('play').addEventListener('click', () => { mode = 'normal'; start(); });
 $('shopBtn').addEventListener('click', e => { e.stopPropagation(); openShop(); });
 $('shopBack').addEventListener('click', e => { e.stopPropagation(); closeShop(); });
 $('lbBtn').addEventListener('click', e => { e.stopPropagation(); openLb(); });
+$('trBtn').addEventListener('click', e => { e.stopPropagation(); openTr(); });
+$('trBack').addEventListener('click', e => { e.stopPropagation(); closeTr(); });
+$('dailyBtn').addEventListener('click', e => { e.stopPropagation(); mode = 'daily'; start(); });
 $('lbBack').addEventListener('click', e => { e.stopPropagation(); closeLb(); });
 $('lbToggle').addEventListener('click', e => { e.stopPropagation(); toggleLb(); });
 $('prevSkin').addEventListener('click', e => { e.stopPropagation(); cycleChar(-1); });

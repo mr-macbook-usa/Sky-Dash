@@ -104,3 +104,14 @@ Playing signed out, or from this repository's `index.html` directly, you're a **
 ## Leaderboard
 
 Press **🏆 Leaderboard** on the main menu to see the top 50 best distances of everyone playing the claude.ai version. Your entry is highlighted. If you're outside the top 50, your own row is shown underneath. Your best is posted automatically whenever you beat it, along with your claude.ai name and picture. Use **Hide me from the leaderboard** to take your entry off; your best is still saved to your account. Only player ids and distances are stored; names are looked up live. Each player can only change their own entry, and the game's owner can remove entries.
+
+## Competitive features
+
+- **📅 Daily Challenge**: one course a day (by UTC date), built from the same random seed for every player, so everyone gets identical platforms, hazards, coins and power-ups. Skin perks are switched off there to keep it fair. Play it as often as you like; your best try counts.
+- **7 leaderboards** (tabs on the 🏆 Leaderboards screen): All-time best score, Today's Daily Challenge, This week (resets every Monday, UTC), Most coins in one run, Most monsters stomped in one run, Most skins collected, Most trophies.
+- **Rank tiers** from your best score: 🟤 Bronze → ⚪ Silver (1,000) → 🟡 Gold (2,500) → 💠 Platinum (5,000) → 💎 Diamond (8,000) → 🔮 Master (12,000) → 🌟 Legend (20,000). Shown on the menu and next to every name on the boards.
+- **Rivals**: during a run the HUD shows the next player above you ("🎯 Next: Ben · 4,200, 312 to go"), and an **OVERTAKE!** banner pops up each time you pass someone.
+- **Game-over results**: your all-time and daily rank (with ▲ places climbed), rank-ups, players overtaken and new trophies.
+- **🏅 Trophies & stats**: 25 trophies (distance, coins, stomps, jetpack, shop, ranks, Podium, Champion, Daily Champion…) plus lifetime stats: runs, total distance, coins, stomps, jetpack rides, players overtaken.
+
+Records and trophies are saved to your account and merged across devices. The leaderboards show your claude.ai name. You can hide yourself from every board at once.
