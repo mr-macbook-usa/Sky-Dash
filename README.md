@@ -101,6 +101,8 @@ When you play Sky Dash as a claude.ai artifact while signed in, your claude.ai a
 
 Playing signed out, or from this repository's `index.html` directly, you're a **guest**: progress is kept in your browser's local storage on that device only. When a guest later opens the game signed in, their device progress is merged into the account (skins and records are kept from both sides; the newer save decides the coin balance).
 
+**Switching accounts:** the game uses your claude.ai sign-in, so to play as someone else, sign out of claude.ai (or use a private window or another browser profile) and sign in with the other account. Each account keeps its own save. On a shared device, a different account never inherits the previous account's progress; it starts fresh, and the first account's progress returns when it signs back in.
+
 ## Leaderboard
 
 Press **🏆 Leaderboard** on the main menu to see the top 50 best distances of everyone playing the claude.ai version. Your entry is highlighted. If you're outside the top 50, your own row is shown underneath. Your best is posted automatically whenever you beat it, along with your claude.ai name and picture. Use **Hide me from the leaderboard** to take your entry off; your best is still saved to your account. Only player ids and distances are stored; names are looked up live. Each player can only change their own entry, and the game's owner can remove entries.

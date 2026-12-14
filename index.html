@@ -304,7 +304,7 @@ async function cloudPush(){
   if (!cloudRef || !cloudReady) return;           // never write before the first real read
   if (cloudBusy){ cloudAgain = true; return; }    // one write at a time
   cloudBusy = true;
-  try { await cloudRef.set(packSave()); setAcct('☁️ Signed in · progress saved to your account', true); }
+  try { await cloudRef.set(packSave()); setAcct('☁️ Signed in · progress saved to your account · to switch accounts, sign out of claude.ai', true); }
   catch(e){ if (e && e.code === 'invalid_argument'){ cloudRef = null; setAcct('📱 Your access here can\'t save to an account · saved on this device', false); }
             else setAcct('⚠️ Couldn\'t reach your account just now · saved on this device', false); }
   cloudBusy = false;
@@ -616,6 +616,13 @@ function renderTr(){
     d.append(ic, w); return d;
   }));
 }
+function clearLocal(){
+  bank = 0; owned = new Set(); maxFt = 0; best = 0; charIdx = 0; saveT = 0; lbOn = true;
+  comp = cleanComp({});
+  try { for (const k of ['skydash_bank', 'skydash_owned', 'skydash_maxft', 'skydash_char', 'skydash_best_ft', 'skydash_t', 'skydash_comp', 'skydash_lb']) localStorage.removeItem(k); } catch(e) {}
+  hud.best.textContent = best;
+  if (state !== 'play') buildPicker();
+}
 async function cloudInit(){
   if (!window.claude || !window.claude.use){
     if (document.readyState !== 'complete') window.addEventListener('load', () => { if (window.claude && window.claude.use) cloudInit(); }, {once:true});
@@ -625,6 +632,14 @@ async function cloudInit(){
   const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
   const uid = user ? await user.id() : null;
   lbUser = user; myId = uid;
+  // This device's copy belongs to whichever account last played here. If a different account
+  // signs in, start it fresh instead of handing it the other account's progress.
+  // (Guest progress, which belongs to nobody yet, is merged into the first account that signs in.)
+  if (uid){
+    let ownerId = null; try { ownerId = localStorage.getItem('skydash_uid'); } catch(e) {}
+    if (ownerId && ownerId !== uid) clearLocal();
+    try { localStorage.setItem('skydash_uid', uid); } catch(e) {}
+  }
   if (db) lbSubscribe(db);
   if (!db || !uid){ setAcct('📱 Guest · progress saved on this device · sign in to claude.ai to save it to your account', false); return; }
   cloudRef = db.collection('data/users/' + uid).doc('save');
@@ -637,7 +652,7 @@ async function cloudInit(){
     const d = snap.exists ? snap.data() : null;
     if (d) applyCloud(d);
     if (first) lbLoadMine();
-    setAcct('☁️ Signed in · progress saved to your account', true);
+    setAcct('☁️ Signed in · progress saved to your account · to switch accounts, sign out of claude.ai', true);
     // first visit with this account, or this device had something newer: upload it
     if (first && (!d || saveT > +d.t || owned.size > (d.owned || []).length || maxFt > +d.maxFt || best > +d.best)){
       if (!d && !saveT && !bank && !owned.size && !maxFt && !best) return;  // nothing to save yet
