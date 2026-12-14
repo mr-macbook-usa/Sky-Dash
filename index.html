@@ -58,6 +58,8 @@
   #trPanel h1{color:#b45cff}
   #pfPanel h1{color:#2f6fe0;font-size:38px}
   #whoRow{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;font-weight:700;color:#1d2340;margin:2px 0 4px}
+  #cloudTag{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:#eef0f7;color:#6b7394}
+  #cloudTag.on{background:#e3f6ea;color:#1d7a3a}
   .mini{font:inherit;font-size:12px;font-weight:700;background:#eef0f7;border:2px solid #dfe2ee;color:#1d2340;border-radius:999px;padding:3px 10px;cursor:pointer}
   #pfBody{display:flex;flex-direction:column;gap:8px;align-items:stretch;min-width:280px;max-width:360px;margin:0 auto}
   .prof{font:inherit;font-size:18px;font-weight:700;background:#f3f4fa;border:2px solid #dfe2ee;border-radius:12px;padding:10px 14px;cursor:pointer;color:#1d2340;display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -157,7 +159,7 @@
   </div>
   <div class="panel" id="mainPanel">
     <h1 id="title">SKY DASH</h1>
-    <div id="whoRow"><span id="whoName"></span><button class="mini" id="pfBtn">Switch player / Sign out</button></div>
+    <div id="whoRow"><span id="whoName"></span><span id="cloudTag"></span><button class="mini" id="pfBtn">Switch player / Sign out</button></div>
     <p id="msg">Climb from the clouds all the way to outer space.</p>
     <div id="stats"></div>
     <div id="charsWrap">
@@ -360,7 +362,11 @@ function saveProgress(){ try { localStorage.setItem(LK('skydash_maxft'), maxFt);
 // their own private folder (data/users/<id>/), which no one else can read.
 // Without it (signed out, or the plain GitHub copy) progress stays in localStorage.
 let cloudRef = null, cloudReady = false, cloudBusy = false, cloudAgain = false, cloudDb = null, cloudUid = null;
-function setAcct(txt, on){ const a = document.getElementById('acct'); if (a){ a.textContent = txt; a.className = on ? 'on' : ''; } }
+function setAcct(txt, on){
+  const a = document.getElementById('acct'); if (a){ a.textContent = txt; a.className = on ? 'on' : ''; }
+  const c = document.getElementById('cloudTag');
+  if (c){ c.textContent = on ? '☁️ Cloud saved' : txt.startsWith('☁️') ? '☁️ Connecting…' : txt.startsWith('⚠️') ? '⚠️ Saved on this device' : '📱 This device only'; c.className = on ? 'on' : ''; }
+}
 function packSave(){ return {v:1, t:saveT, bank, owned:[...owned], maxFt, best, lb:lbOn, comp:{...comp, ach:[...comp.ach]}, char:CHARS[charIdx] ? CHARS[charIdx].name : ''}; }
 async function cloudPush(){
   if (!cloudRef || !cloudReady) return;           // never write before the first real read
@@ -2103,6 +2109,7 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 buildPicker();
+setAcct('📱 Guest · progress saved on this device', false);
 if (!curPid) openPf('pick');
 cloudInit();
 reset();
