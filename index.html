@@ -56,6 +56,21 @@
   #acct.on{color:#1d7a3a;font-weight:600}
   #lbPanel h1{color:#e0a800}
   #trPanel h1{color:#b45cff}
+  #pfPanel h1{color:#2f6fe0;font-size:38px}
+  #whoRow{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;font-weight:700;color:#1d2340;margin:2px 0 4px}
+  .mini{font:inherit;font-size:12px;font-weight:700;background:#eef0f7;border:2px solid #dfe2ee;color:#1d2340;border-radius:999px;padding:3px 10px;cursor:pointer}
+  #pfBody{display:flex;flex-direction:column;gap:8px;align-items:stretch;min-width:280px;max-width:360px;margin:0 auto}
+  .prof{font:inherit;font-size:18px;font-weight:700;background:#f3f4fa;border:2px solid #dfe2ee;border-radius:12px;padding:10px 14px;cursor:pointer;color:#1d2340;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .prof.cur{border-color:#ff8a00;background:#fff4e5}
+  .prof small{font-size:12px;color:#8a90aa;font-weight:600}
+  #pfBody label{text-align:left;font-size:13px;font-weight:700;color:#4a5170}
+  #pfBody input{font:inherit;font-size:17px;padding:9px 12px;border:2px solid #dfe2ee;border-radius:10px;width:100%;box-sizing:border-box}
+  #pfBody input:focus{outline:none;border-color:#2f6fe0}
+  #pfBody .shopbtn{margin-top:4px}
+  #pfBody .ghost{background:#eef0f7;color:#1d2340;box-shadow:0 4px 0 #cfd3e3}
+  #pfBody .danger{background:#e0457b;box-shadow:0 4px 0 #a82d58}
+  #pfBody .sep{border-top:1px dashed #d6d9e8;margin:6px 0}
+  #pfErr{color:#e0457b;font-weight:700;font-size:14px;min-height:18px}
   #playRow{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
   #playRow #dailyBtn{margin-top:14px;background:#1f9e55;box-shadow:0 4px 0 #157a40;padding:12px 18px}
   #dailyLine{font-size:13px;color:#4a5170;margin-top:6px;min-height:16px}
@@ -135,8 +150,14 @@
     <div id="trGrid"></div>
     <button id="trBack" class="shopbtn" style="background:#ff8a00;box-shadow:0 4px 0 #c26500">Back</button>
   </div>
+  <div class="panel" id="pfPanel" style="display:none">
+    <h1 id="pfTitle">WHO'S PLAYING?</h1>
+    <p id="pfMsg"></p>
+    <div id="pfBody"></div>
+  </div>
   <div class="panel" id="mainPanel">
     <h1 id="title">SKY DASH</h1>
+    <div id="whoRow"><span id="whoName"></span><button class="mini" id="pfBtn">Switch player / Sign out</button></div>
     <p id="msg">Climb from the clouds all the way to outer space.</p>
     <div id="stats"></div>
     <div id="charsWrap">
@@ -283,28 +304,69 @@ const COLLECTIONS = [
     CHARS.push(ch);
   }
 }
+// ---------- player profiles ----------
+// Several players can share one device / claude.ai account. Each profile has a handle (shown on
+// the leaderboards), an optional PIN, and its own save. The PIN is a light lock for people sharing
+// a device: it is stored only as a salted hash, in this account's private folder.
+const cleanHandle = h => typeof h === 'string' ? h.replace(/[^A-Za-z0-9 _.\-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16) : '';
+const okPid = p => typeof p === 'string' && /^(main|[a-z0-9]{8})$/.test(p);
+const okHex = h => typeof h === 'string' && /^[0-9a-f]{0,64}$/.test(h);
+function cleanProf(p){
+  p = p || {}; const t = Math.floor(+p.t);
+  return {pid:p.pid, handle:cleanHandle(p.handle), salt:okHex(p.salt) ? p.salt : '', hash:okHex(p.hash) ? p.hash : '', del:!!p.del, t:Number.isFinite(t) && t > 0 ? t : 0};
+}
+let profs = {list:[], cur:null};
+try {
+  const o = JSON.parse(localStorage.getItem('skydash_profiles') || 'null');
+  if (o && Array.isArray(o.list)) profs = {list:o.list.filter(p => p && okPid(p.pid)).map(cleanProf), cur:okPid(o.cur) ? o.cur : null};
+} catch(e) {}
+if (!profs.list.some(p => !p.del)){            // first visit (or from before profiles): your progress becomes player 1
+  if (!profs.list.some(p => p.pid === 'main')) profs.list.push({pid:'main', handle:'', salt:'', hash:'', del:false, t:0});
+  else Object.assign(profs.list.find(p => p.pid === 'main'), {del:false});
+  profs.cur = 'main';
+  try { localStorage.setItem('skydash_profiles', JSON.stringify(profs)); } catch(e) {}
+}
+let curPid = profs.list.some(p => p.pid === profs.cur && !p.del) ? profs.cur : null;
+const LK = k => !curPid || curPid === 'main' ? k : k + '@' + curPid;     // this player's local storage key
+const liveProfs = () => profs.list.filter(p => !p.del);
+const curProf = () => profs.list.find(p => p.pid === curPid && !p.del) || null;
+const shownHandle = p => (p && p.handle) || (p && p.pid === 'main' ? 'Player 1' : 'Player');
+function saveProfsLocal(){ try { localStorage.setItem('skydash_profiles', JSON.stringify(profs)); } catch(e) {} }
+function saveProfs(){ saveProfsLocal(); profPush(); }
+const toHex = bytes => [...bytes].map(x => x.toString(16).padStart(2, '0')).join('');
+const randHex = n => toHex(crypto.getRandomValues(new Uint8Array(n)));
+const newPid = () => { let id; do { id = [...crypto.getRandomValues(new Uint8Array(8))].map(x => 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]).join(''); } while (profs.list.some(p => p.pid === id)); return id; };
+async function pinHash(salt, pin){
+  const data = new TextEncoder().encode('skydash-pin:' + salt + ':' + pin);
+  if (window.crypto && crypto.subtle){
+    let h = data;
+    for (let i = 0; i < 1000; i++) h = new Uint8Array(await crypto.subtle.digest('SHA-256', h));   // slow it down a little
+    return toHex(h);
+  }
+  let h = 2166136261; for (const x of data) h = Math.imul(h ^ x, 16777619); return (h >>> 0).toString(16);
+}
 let maxFt = 0, charIdx = 0, newUnlocks = [];
-try { maxFt = +localStorage.getItem('skydash_maxft') || 0; charIdx = +localStorage.getItem('skydash_char') || 0; } catch(e) {}
+try { maxFt = +localStorage.getItem(LK('skydash_maxft')) || 0; charIdx = +localStorage.getItem(LK('skydash_char')) || 0; } catch(e) {}
 let bank = 0, owned = new Set();
-try { bank = +localStorage.getItem('skydash_bank') || 0; owned = new Set(JSON.parse(localStorage.getItem('skydash_owned') || '[]')); } catch(e) {}
+try { bank = +localStorage.getItem(LK('skydash_bank')) || 0; owned = new Set(JSON.parse(localStorage.getItem(LK('skydash_owned')) || '[]')); } catch(e) {}
 const isUnlocked = i => CHARS[i].price != null ? owned.has(CHARS[i].name) : maxFt >= CHARS[i].ft;
-let saveT = 0; try { saveT = +localStorage.getItem('skydash_t') || 0; } catch(e) {}
-function touch(){ saveT = Date.now(); try { localStorage.setItem('skydash_t', saveT); } catch(e) {} cloudPush(); lbPush(); }
-function saveBank(){ try { localStorage.setItem('skydash_bank', bank); localStorage.setItem('skydash_owned', JSON.stringify([...owned])); } catch(e) {} touch(); }
+let saveT = 0; try { saveT = +localStorage.getItem(LK('skydash_t')) || 0; } catch(e) {}
+function touch(){ saveT = Date.now(); try { localStorage.setItem(LK('skydash_t'), saveT); } catch(e) {} cloudPush(); lbPush(); }
+function saveBank(){ try { localStorage.setItem(LK('skydash_bank'), bank); localStorage.setItem(LK('skydash_owned'), JSON.stringify([...owned])); } catch(e) {} touch(); }
 if (!CHARS[charIdx] || !isUnlocked(charIdx)) charIdx = 0;
-function saveProgress(){ try { localStorage.setItem('skydash_maxft', maxFt); localStorage.setItem('skydash_char', charIdx); } catch(e) {} touch(); }
+function saveProgress(){ try { localStorage.setItem(LK('skydash_maxft'), maxFt); localStorage.setItem(LK('skydash_char'), charIdx); } catch(e) {} touch(); }
 // ---------- account (cloud) save ----------
 // Uses the viewer's claude.ai sign-in as their account. Each player's save sits in
 // their own private folder (data/users/<id>/), which no one else can read.
 // Without it (signed out, or the plain GitHub copy) progress stays in localStorage.
-let cloudRef = null, cloudReady = false, cloudBusy = false, cloudAgain = false;
+let cloudRef = null, cloudReady = false, cloudBusy = false, cloudAgain = false, cloudDb = null, cloudUid = null;
 function setAcct(txt, on){ const a = document.getElementById('acct'); if (a){ a.textContent = txt; a.className = on ? 'on' : ''; } }
 function packSave(){ return {v:1, t:saveT, bank, owned:[...owned], maxFt, best, lb:lbOn, comp:{...comp, ach:[...comp.ach]}, char:CHARS[charIdx] ? CHARS[charIdx].name : ''}; }
 async function cloudPush(){
   if (!cloudRef || !cloudReady) return;           // never write before the first real read
   if (cloudBusy){ cloudAgain = true; return; }    // one write at a time
   cloudBusy = true;
-  try { await cloudRef.set(packSave()); setAcct('☁️ Signed in · progress saved to your account · to switch accounts, sign out of claude.ai', true); }
+  try { await cloudRef.set(packSave()); setAcct('☁️ Signed in · progress saved to your account', true); }
   catch(e){ if (e && e.code === 'invalid_argument'){ cloudRef = null; setAcct('📱 Your access here can\'t save to an account · saved on this device', false); }
             else setAcct('⚠️ Couldn\'t reach your account just now · saved on this device', false); }
   cloudBusy = false;
@@ -315,7 +377,7 @@ function applyCloud(d){
   let changed = false;
   if (Array.isArray(d.owned)) for (const n of d.owned) if (typeof n === 'string' && CHARS.some(c => c.name === n) && !owned.has(n)){ owned.add(n); changed = true; }
   if (+d.maxFt > maxFt){ maxFt = +d.maxFt; changed = true; }
-  if (+d.best > best){ best = +d.best; hud.best.textContent = best; try { localStorage.setItem('skydash_best_ft', best); } catch(e) {} }
+  if (+d.best > best){ best = +d.best; hud.best.textContent = best; try { localStorage.setItem(LK('skydash_best_ft'), best); } catch(e) {} }
   if (d.comp && typeof d.comp === 'object') mergeComp(d.comp);
   if (+d.t > saveT){
     if (Number.isFinite(+d.bank) && +d.bank >= 0) bank = Math.floor(+d.bank);
@@ -324,8 +386,8 @@ function applyCloud(d){
     if (typeof d.lb === 'boolean') lbOn = d.lb;
     saveT = +d.t; changed = true;
   }
-  try { localStorage.setItem('skydash_bank', bank); localStorage.setItem('skydash_owned', JSON.stringify([...owned]));
-        localStorage.setItem('skydash_maxft', maxFt); localStorage.setItem('skydash_char', charIdx); localStorage.setItem('skydash_t', saveT); localStorage.setItem('skydash_lb', lbOn ? '1' : '0'); } catch(e) {}
+  try { localStorage.setItem(LK('skydash_bank'), bank); localStorage.setItem(LK('skydash_owned'), JSON.stringify([...owned]));
+        localStorage.setItem(LK('skydash_maxft'), maxFt); localStorage.setItem(LK('skydash_char'), charIdx); localStorage.setItem(LK('skydash_t'), saveT); localStorage.setItem(LK('skydash_lb'), lbOn ? '1' : '0'); } catch(e) {}
   if (state !== 'play') buildPicker();
   return changed;
 }
@@ -350,7 +412,7 @@ function mergeComp(c){                   // keep the best of both sides
   comp.ach = [...new Set([...comp.ach, ...c.ach])];
   saveComp();
 }
-function saveComp(){ try { localStorage.setItem('skydash_comp', JSON.stringify(comp)); } catch(e) {} }
+function saveComp(){ try { localStorage.setItem(LK('skydash_comp'), JSON.stringify(comp)); } catch(e) {} }
 
 const TIERS = [
   {min:0,     name:'Bronze',   icon:'🟤'},
@@ -390,7 +452,7 @@ const TROPHIES = [
   {id:'champ',  icon:'👑', name:'Champion',        desc:'Be #1 on the all-time board (3+ players)', ok:() => rankOn('all').rank === 1 && rankOn('all').of >= 3},
   {id:'dchamp', icon:'🥇', name:'Daily Champion',  desc:'Top today\'s Daily board (3+ players)',     ok:() => rankOn('day').rank === 1 && rankOn('day').of >= 3},
 ];
-try { const c = JSON.parse(localStorage.getItem('skydash_comp') || 'null'); if (c) comp = cleanComp(c); } catch(e) {}
+try { const c = JSON.parse(localStorage.getItem(LK('skydash_comp')) || 'null'); if (c) comp = cleanComp(c); } catch(e) {}
 let newTrophies = [];
 function checkTrophies(r){
   const got = [];
@@ -424,8 +486,8 @@ function recordRun(sc){
 // ---------- leaderboards ----------
 // Shared: leaderboard/<player id> = one entry per player with their records. Everyone who can open
 // the game reads it; each player writes only their own entry. Only ids are stored; names come from user.profiles().
-let lbRef = null, lbUser = null, myId = null, lbRows = [], lbOpen = false, lbState = 'off', lbPosted = null, lbBusy = false, lbAgain = false, lbErr = '', lbTok = 0, lbTab = 'all';
-let lbOn = true; try { lbOn = localStorage.getItem('skydash_lb') !== '0'; } catch(e) {}
+let lbRef = null, lbUser = null, myId = null, lbRows = [], lbOpen = false, lbState = 'off', lbMine = null, lbBusy = false, lbAgain = false, lbErr = '', lbTok = 0, lbTab = 'all';
+let lbOn = true; try { lbOn = localStorage.getItem(LK('skydash_lb')) !== '0'; } catch(e) {}
 const BOARDS = [
   {id:'all',      tab:'All-time',  title:'Best score of all time',            val:r => r.best},
   {id:'day',      tab:'📅 Daily',   title:'Today\'s Daily Challenge',          val:r => r.day === dayKey() ? r.dayBest : 0},
@@ -448,7 +510,7 @@ function myEntry(){
 // everyone's rows, with your own row taken from this device so it is up to date at once
 function allRows(){
   const rows = lbRows.filter(r => r.id !== myId);
-  if (myId && lbOn && lbState !== 'off') rows.push({id:myId, ...myEntry()});
+  if (myId && lbOn && lbState !== 'off') rows.push({id:myId, uid:cloudUid, handle:curProf() ? curProf().handle : '', ...myEntry()});
   return rows;
 }
 function ranked(boardId){
@@ -464,29 +526,42 @@ function lbSubscribe(db){
   lbState = 'loading';
   const timer = setTimeout(() => { if (lbState === 'loading'){ lbState = 'slow'; renderLb(); } }, 10000);
   db.collection('leaderboard').limit(1000).onSnapshot(snap => {
-    lbRows = snap.docs.map(d => cleanRow(d.id, d.data()));
+    const rows = [];
+    for (const d of snap.docs){
+      const m = parseMine(d.data());
+      for (const [pid, e] of Object.entries(m)) rows.push({...cleanRow(d.id + '~' + pid, e), uid:d.id, handle:cleanHandle(e.handle)});
+      if (d.id === cloudUid && !snap.metadata.fromCache && !snap.metadata.hasPendingWrites && lbMine !== null && !lbBusy) lbMine = m;
+    }
+    lbRows = rows;
     if (!snap.metadata.fromCache){ clearTimeout(timer); lbState = 'ok'; }
     renderLb(); if (state !== 'play') renderMenuComp();
   }, () => { clearTimeout(timer); lbState = 'err'; renderLb(); });
 }
+// your leaderboard doc: leaderboard/<claude id> = {players: {<profile id>: {handle, best, ...}}}
+function parseMine(d){
+  const m = {};
+  if (d && d.players && typeof d.players === 'object'){ for (const [pid, e] of Object.entries(d.players)) if (okPid(pid) && e && typeof e === 'object') m[pid] = e; }
+  else if (d && d.best != null) m.main = d;            // entry from before profiles existed
+  return m;
+}
+const entryKey = (e, handle) => { const r = cleanRow('', e); delete r.id; return JSON.stringify([r, cleanHandle(handle)]); };
 async function lbLoadMine(){
   if (!lbRef) return;
-  try {
-    const s = await lbRef.get();
-    if (!s.metadata.fromCache){ const r = cleanRow('', s.data()); delete r.id; lbPosted = s.exists ? JSON.stringify(r) : 'none'; }
-  } catch(e) {}
+  try { const s = await lbRef.get(); if (!s.metadata.fromCache) lbMine = parseMine(s.exists ? s.data() : null); } catch(e) {}
   lbPush();
 }
 async function lbPush(){
-  if (!lbRef || !cloudReady || lbPosted === null) return;   // only after we know what's posted
+  if (!lbRef || !cloudReady || lbMine === null || !curPid) return;   // only after we know what's posted
   if (lbBusy){ lbAgain = true; return; }
   lbBusy = true;
   try {
-    if (!lbOn){ if (lbPosted !== 'none'){ await lbRef.delete(); lbPosted = 'none'; } }
-    else {
-      const e = myEntry(), key = JSON.stringify(e);
-      if (key !== lbPosted && (e.best > 0 || e.trophies > 0)){ await lbRef.set({...e, t: Date.now()}); lbPosted = key; }
+    const map = {...lbMine}, pid = curPid, P = curProf(), e = myEntry();
+    let write = false;
+    if (!lbOn || !P){ if (pid in map){ delete map[pid]; write = true; } }
+    else if ((e.best > 0 || e.trophies > 0) && (!map[pid] || entryKey(map[pid], map[pid].handle) !== entryKey(e, P.handle))){
+      map[pid] = {...e, handle:P.handle, t:Date.now()}; write = true;
     }
+    if (write){ if (Object.keys(map).length) await lbRef.set({players:map}); else await lbRef.delete(); lbMine = map; }
     lbErr = '';
   } catch(e){
     if (e && e.code === 'invalid_argument'){ lbRef = null; lbErr = 'Your access to this game can\'t post scores, but you can still see the boards.'; }
@@ -511,7 +586,7 @@ async function renderLb(){
     list.replaceChildren(); note.textContent = ''; tg.style.display = 'none'; return;
   }
   const B = BOARDS.find(b => b.id === lbTab), L = ranked(lbTab), top = L.slice(0, 50);
-  const ids = top.map(x => x.r.id);
+  const ids = [...new Set(top.filter(x => !x.r.handle).map(x => x.r.uid))];   // players without a handle show their claude.ai name
   const ps = lbUser && ids.length ? await lbUser.profiles(ids) : {};
   if (tok !== lbTok) return;   // a newer render started
   msg.textContent = lbState === 'err' ? 'Couldn\'t load the leaderboards.' : lbState === 'loading' ? 'Loading…'
@@ -521,9 +596,9 @@ async function renderLb(){
   const items = top.map((x, i) => {
     const me = x.r.id === myId, el = document.createElement('li'); if (me) el.className = 'me';
     const rk = document.createElement('span'); rk.className = 'rk'; rk.textContent = i < 3 ? medal[i] : '#' + (i + 1);
-    const p = ps[x.r.id], img = document.createElement('img'); img.alt = ''; if (p && p.avatarUrl) img.src = p.avatarUrl;
+    const p = x.r.handle ? null : ps[x.r.uid], img = document.createElement('img'); img.alt = ''; if (p && p.avatarUrl) img.src = p.avatarUrl;
     const tier = document.createElement('span'); tier.className = 'tier'; const T = tierOf(x.r.best); tier.textContent = T.icon; tier.title = T.name + ' rank';
-    const who = document.createElement('span'); who.className = 'who'; who.textContent = me ? 'You' : (p && p.name) || 'Player';
+    const who = document.createElement('span'); who.className = 'who'; who.textContent = (x.r.handle || (p && p.name) || 'Player') + (me ? ' (you)' : '');
     const ft = document.createElement('span'); ft.className = 'ft'; ft.textContent = x.v.toLocaleString() + (B.unit === ' skins' && x.v === 1 ? ' skin' : B.unit || '');
     el.append(rk); if (img.src) el.append(img); el.append(tier, who, ft); return el;
   });
@@ -532,14 +607,14 @@ async function renderLb(){
     const g = document.createElement('li'); g.className = 'gap'; g.textContent = '⋯ you are #' + (mine + 1) + ' ⋯'; items.push(g);
   }
   list.replaceChildren(...items);
-  if (!myId){ note.textContent = 'You can see the boards, but your account here has no player id, so you can\'t post.'; tg.style.display = 'none'; return; }
-  note.textContent = lbErr || (lbOn ? 'Your claude.ai name and records are shown here to everyone who can open this game.'
+  if (!myId){ note.textContent = curPid ? 'You can see the boards, but your account here has no player id, so you can\'t post.' : ''; tg.style.display = 'none'; return; }
+  note.textContent = lbErr || (lbOn ? (curProf() && curProf().handle ? 'Your handle and records are shown here to everyone who can open this game.' : 'Your claude.ai name and records are shown here to everyone who can open this game. Set a handle (✏️ Edit player) to show that instead.')
                                      : 'You\'re hidden from the leaderboards. Your records are still saved to your account.');
   tg.style.display = lbRef ? '' : 'none';
   tg.textContent = lbOn ? 'Hide me from the leaderboards' : 'Show me on the leaderboards';
 }
 function toggleLb(){
-  lbOn = !lbOn; try { localStorage.setItem('skydash_lb', lbOn ? '1' : '0'); } catch(e) {}
+  lbOn = !lbOn; try { localStorage.setItem(LK('skydash_lb'), lbOn ? '1' : '0'); } catch(e) {}
   touch(); renderLb();
 }
 
@@ -549,7 +624,9 @@ function setupRivals(){
   rankBefore = {all:rankOn('all'), day:rankOn('day')}; tierBefore = tierOf(best);
   const L = ranked(dailyRun ? 'day' : 'all').filter(x => x.r.id !== myId);
   rivals = L.map(x => ({id:x.r.id, v:x.v})).sort((a, b) => a.v - b.v); rivalIdx = 0;
-  if (lbUser && rivals.length) lbUser.profiles(rivals.map(r => r.id)).then(ps => { for (const id in ps) rivalNames[id] = ps[id].name || 'a player'; });
+  for (const x of L) if (x.r.handle) rivalNames[x.r.id] = x.r.handle;
+  const noH = L.filter(x => !x.r.handle);
+  if (lbUser && noH.length) lbUser.profiles([...new Set(noH.map(x => x.r.uid))]).then(ps => { for (const x of noH) rivalNames[x.r.id] = (ps[x.r.uid] && ps[x.r.uid].name) || 'a player'; });
   if (hud.rival) hud.rival.textContent = '';
 }
 function stepRivals(){
@@ -616,12 +693,183 @@ function renderTr(){
     d.append(ic, w); return d;
   }));
 }
-function clearLocal(){
-  bank = 0; owned = new Set(); maxFt = 0; best = 0; charIdx = 0; saveT = 0; lbOn = true;
-  comp = cleanComp({});
-  try { for (const k of ['skydash_bank', 'skydash_owned', 'skydash_maxft', 'skydash_char', 'skydash_best_ft', 'skydash_t', 'skydash_comp', 'skydash_lb']) localStorage.removeItem(k); } catch(e) {}
-  hud.best.textContent = best;
+function clearLocal(){                      // a different claude.ai account signed in on this device
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('skydash_') && k !== 'skydash_muted' && k !== 'skydash_uid') localStorage.removeItem(k); } catch(e) {}
+  profs = {list:[{pid:'main', handle:'', salt:'', hash:'', del:false, t:0}], cur:'main'}; curPid = 'main';
+  loadLocal();
   if (state !== 'play') buildPicker();
+}
+// ---------- player profiles: sync, switching, and the "Who's playing?" screen ----------
+let profRef = null, profReady = false, profBusy = false, profAgain = false;
+async function profPush(){
+  if (!profRef || !profReady) return;             // never before the first real read
+  if (profBusy){ profAgain = true; return; }
+  profBusy = true;
+  try { await profRef.set({list: profs.list.map(p => ({pid:p.pid, handle:p.handle, salt:p.salt, hash:p.hash, del:p.del, t:p.t}))}); } catch(e) {}
+  profBusy = false;
+  if (profAgain){ profAgain = false; profPush(); }
+}
+function mergeProfs(list){                        // per player, the newest change wins
+  for (const raw of list){
+    if (!raw || !okPid(raw.pid)) continue;
+    const p = cleanProf(raw), i = profs.list.findIndex(q => q.pid === p.pid);
+    if (i < 0) profs.list.push(p); else if (p.t > profs.list[i].t) profs.list[i] = p;
+  }
+  saveProfsLocal();
+  if (curPid && !curProf()) signOut();            // this player was deleted on another device
+}
+function refreshMyId(){ myId = cloudUid && curPid ? cloudUid + '~' + curPid : null; }
+function loadLocal(){                             // load the current player's progress from this device
+  const g = k => { try { return localStorage.getItem(LK(k)); } catch(e) { return null; } };
+  maxFt = +g('skydash_maxft') || 0; charIdx = +g('skydash_char') || 0; bank = +g('skydash_bank') || 0;
+  try { owned = new Set(JSON.parse(g('skydash_owned') || '[]')); } catch(e) { owned = new Set(); }
+  saveT = +g('skydash_t') || 0; best = +g('skydash_best_ft') || 0; lbOn = g('skydash_lb') !== '0';
+  try { const c = JSON.parse(g('skydash_comp') || 'null'); comp = cleanComp(c || {}); } catch(e) { comp = cleanComp({}); }
+  if (!CHARS[charIdx] || !isUnlocked(charIdx)) charIdx = 0;
+  newTrophies = []; hud.best.textContent = best;
+}
+function switchTo(pid){
+  curPid = pid; profs.cur = pid; saveProfsLocal();
+  loadLocal(); refreshMyId(); cloudAttach();
+  pfOpen = false; $('pfPanel').style.display = 'none'; $('mainPanel').style.display = '';
+  buildPicker(); renderLb();
+}
+function signOut(){
+  curPid = null; profs.cur = null; saveProfsLocal();
+  refreshMyId(); cloudAttach();
+  openPf('pick');
+}
+async function deletePlayer(pid){
+  const P = profs.list.find(p => p.pid === pid); if (!P) return;
+  try { for (const k of ['bank', 'owned', 'maxft', 'char', 'best_ft', 't', 'comp', 'lb']) localStorage.removeItem(pid === 'main' ? 'skydash_' + k : 'skydash_' + k + '@' + pid); } catch(e) {}
+  Object.assign(P, {handle:'', salt:'', hash:'', del:true, t:Date.now()});
+  if (pid === curPid){ curPid = null; profs.cur = null; refreshMyId(); cloudAttach(); }
+  saveProfs();
+  if (cloudDb && cloudUid){
+    try { await cloudDb.collection('data/users/' + cloudUid).doc(pid === 'main' ? 'save' : 'save-' + pid).delete(); } catch(e) {}
+    if (lbRef && lbMine && pid in lbMine && !lbBusy){
+      const map = {...lbMine}; delete map[pid];
+      try { if (Object.keys(map).length) await lbRef.set({players:map}); else await lbRef.delete(); lbMine = map; } catch(e) {}
+    }
+  }
+  openPf('pick', null, 'Player deleted.');
+}
+
+let pfOpen = false, pfMode = 'pick', pfArg = null, pfNote = '', pinFails = 0, pinLockUntil = 0, delArm = false;
+function openPf(mode = 'pick', arg = null, note = ''){
+  if (shopOpen) closeShop(); if (lbOpen) closeLb(); if (trOpen) closeTr();
+  pfOpen = true; pfMode = mode; pfArg = arg; delArm = false; pfNote = note;
+  $('mainPanel').style.display = 'none'; $('pfPanel').style.display = '';
+  overlay.classList.remove('hidden');
+  renderPf();
+}
+function closePf(){
+  if (!curPid) return;                            // signed out: someone has to pick a player
+  pfOpen = false; $('pfPanel').style.display = 'none'; $('mainPanel').style.display = ''; buildPicker();
+}
+function renderWho(){
+  const w = $('whoName'); if (!w) return;
+  const P = curProf();
+  w.textContent = P ? '👤 ' + shownHandle(P) + (P.hash ? ' 🔒' : '') : '';
+}
+function renderPf(){
+  if (!pfOpen) return;
+  const note = pfNote;
+  const body = $('pfBody'), msg = $('pfMsg'), title = $('pfTitle');
+  const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); Object.assign(e, props); e.append(...kids); return e; };
+  const btn = (text, cls, fn) => { const b = el('button', {className:'shopbtn ' + (cls || ''), textContent:text, type:'button'}); b.addEventListener('click', e => { e.stopPropagation(); fn(); }); return b; };
+  const err = el('div', {id:'pfErr', textContent:note && note.startsWith('!') ? note.slice(1) : ''});
+  const input = (label, props) => { const i = el('input', props); return [el('label', {textContent:label, htmlFor:props.id}), i]; };
+  const onEnter = (inp, fn) => inp.addEventListener('keydown', e => { if (e.key === 'Enter') fn(); });
+  body.replaceChildren();
+  if (pfMode === 'pick'){
+    title.textContent = 'WHO\'S PLAYING?';
+    msg.textContent = note && !note.startsWith('!') ? note : curPid ? 'Pick a player, or sign out.' : 'You\'re signed out. Pick your player to sign in.';
+    for (const P of liveProfs()){
+      const b = el('button', {className:'prof' + (P.pid === curPid ? ' cur' : ''), type:'button'},
+        el('span', {textContent:'👤 ' + shownHandle(P)}), el('small', {textContent:(P.pid === curPid ? 'playing now · ' : '') + (P.hash ? '🔒 PIN' : 'no PIN')}));
+      b.addEventListener('click', e => { e.stopPropagation(); if (P.pid === curPid) closePf(); else if (P.hash) openPf('pin', P.pid); else switchTo(P.pid); });
+      body.append(b);
+    }
+    body.append(btn('+ New player', '', () => openPf('new')));
+    if (curPid){
+      body.append(el('div', {className:'sep'}), btn('✏️ Edit ' + shownHandle(curProf()), 'ghost', () => openPf('edit')),
+                  btn('🚪 Sign out', 'danger', signOut), btn('Back', 'ghost', closePf));
+    }
+    body.append(err);
+  } else if (pfMode === 'pin'){
+    const P = profs.list.find(p => p.pid === pfArg && !p.del); if (!P){ openPf('pick'); return; }
+    title.textContent = 'SIGN IN'; msg.textContent = 'Enter the PIN for ' + shownHandle(P) + '.';
+    const [l, inp] = input('PIN', {id:'pfPin', type:'password', autocomplete:'off', maxLength:12});
+    const go = async () => {
+      if (Date.now() < pinLockUntil){ err.textContent = 'Too many tries. Wait ' + Math.ceil((pinLockUntil - Date.now()) / 1000) + ' seconds.'; return; }
+      if (await pinHash(P.salt, inp.value) === P.hash){ pinFails = 0; switchTo(P.pid); return; }
+      pinFails++; inp.value = '';
+      if (pinFails >= 5){ pinFails = 0; pinLockUntil = Date.now() + 30000; err.textContent = 'Wrong PIN 5 times. Wait 30 seconds.'; }
+      else err.textContent = 'Wrong PIN. Try again.';
+    };
+    onEnter(inp, go);
+    body.append(l, inp, btn('Sign in', '', go), btn('Back', 'ghost', () => openPf('pick')), err);
+    setTimeout(() => inp.focus(), 0);
+  } else if (pfMode === 'new'){
+    title.textContent = 'NEW PLAYER'; msg.textContent = 'Pick a handle for the leaderboards. A PIN stops others on this device from playing as you.';
+    const [l1, h] = input('Handle (2–16 letters, numbers, spaces, _ . -)', {id:'pfHandle', maxLength:16, autocomplete:'off'});
+    const [l2, p1] = input('PIN (optional, 4–12 characters)', {id:'pfPin1', type:'password', maxLength:12, autocomplete:'new-password'});
+    const [l3, p2] = input('Type the PIN again', {id:'pfPin2', type:'password', maxLength:12, autocomplete:'new-password'});
+    const go = async () => {
+      const handle = cleanHandle(h.value);
+      const bad = handleProblem(handle, null) || pinProblem(p1.value, p2.value);
+      if (bad){ err.textContent = bad; return; }
+      const pid = newPid(); let salt = '', hash = '';
+      if (p1.value){ salt = randHex(16); hash = await pinHash(salt, p1.value); }
+      profs.list.push({pid, handle, salt, hash, del:false, t:Date.now()}); saveProfs();
+      switchTo(pid);
+    };
+    [h, p1, p2].forEach(i => onEnter(i, go));
+    body.append(l1, h, l2, p1, l3, p2, btn('Create player', '', go), btn('Back', 'ghost', () => openPf('pick')), err);
+    setTimeout(() => h.focus(), 0);
+  } else if (pfMode === 'edit'){
+    const P = curProf(); if (!P){ openPf('pick'); return; }
+    title.textContent = 'EDIT PLAYER'; msg.textContent = note && !note.startsWith('!') ? note : 'Change your handle or PIN.';
+    const [l1, h] = input('Handle', {id:'pfHandle', maxLength:16, autocomplete:'off', value:P.handle});
+    const saveH = () => {
+      const handle = cleanHandle(h.value), bad = handleProblem(handle, P.pid);
+      if (bad){ err.textContent = bad; return; }
+      P.handle = handle; P.t = Date.now(); saveProfs(); lbPush(); openPf('edit', null, 'Handle saved.');
+    };
+    onEnter(h, saveH);
+    body.append(l1, h, btn('Save handle', '', saveH), el('div', {className:'sep'}));
+    const old = P.hash ? input('Current PIN', {id:'pfOld', type:'password', maxLength:12, autocomplete:'current-password'}) : null;
+    const [l2, p1] = input(P.hash ? 'New PIN (leave empty to remove the PIN)' : 'New PIN (4–12 characters)', {id:'pfPin1', type:'password', maxLength:12, autocomplete:'new-password'});
+    const [l3, p2] = input('Type the new PIN again', {id:'pfPin2', type:'password', maxLength:12, autocomplete:'new-password'});
+    const checkOld = async () => !P.hash || await pinHash(P.salt, old[1].value) === P.hash;
+    const saveP = async () => {
+      if (!await checkOld()){ err.textContent = 'Current PIN is wrong.'; return; }
+      if (!P.hash && !p1.value){ err.textContent = 'Type a new PIN.'; return; }
+      const bad = pinProblem(p1.value, p2.value); if (bad){ err.textContent = bad; return; }
+      if (p1.value){ P.salt = randHex(16); P.hash = await pinHash(P.salt, p1.value); } else { P.salt = ''; P.hash = ''; }
+      P.t = Date.now(); saveProfs(); renderWho(); openPf('edit', null, P.hash ? 'PIN saved.' : 'PIN removed.');
+    };
+    if (old) body.append(...old);
+    body.append(l2, p1, l3, p2, btn(P.hash ? 'Change PIN' : 'Set PIN', '', saveP), el('div', {className:'sep'}));
+    const del = btn('🗑 Delete this player', 'danger', async () => {
+      if (!await checkOld()){ err.textContent = P.hash ? 'Type your current PIN above to delete this player.' : ''; return; }
+      if (!delArm){ delArm = true; del.textContent = 'Tap again: delete ' + shownHandle(P) + ' and all their progress'; return; }
+      deletePlayer(P.pid);
+    });
+    body.append(del, btn('Back', 'ghost', () => openPf('pick')), err);
+  }
+}
+function handleProblem(handle, selfPid){
+  if (handle.length < 2) return 'Handles need at least 2 letters or numbers.';
+  if (liveProfs().some(p => p.pid !== selfPid && p.handle.toLowerCase() === handle.toLowerCase())) return 'Another player here already uses that handle.';
+  return '';
+}
+function pinProblem(a, b){
+  if (!a && !b) return '';
+  if (a.length < 4) return 'PINs need at least 4 characters.';
+  if (a !== b) return 'The two PINs don\'t match.';
+  return '';
 }
 async function cloudInit(){
   if (!window.claude || !window.claude.use){
@@ -631,7 +879,7 @@ async function cloudInit(){
   setAcct('☁️ Connecting to your account…', false);
   const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
   const uid = user ? await user.id() : null;
-  lbUser = user; myId = uid;
+  lbUser = user; cloudDb = db; cloudUid = uid;
   // This device's copy belongs to whichever account last played here. If a different account
   // signs in, start it fresh instead of handing it the other account's progress.
   // (Guest progress, which belongs to nobody yet, is merged into the first account that signs in.)
@@ -640,25 +888,44 @@ async function cloudInit(){
     if (ownerId && ownerId !== uid) clearLocal();
     try { localStorage.setItem('skydash_uid', uid); } catch(e) {}
   }
+  refreshMyId();
   if (db) lbSubscribe(db);
   if (!db || !uid){ setAcct('📱 Guest · progress saved on this device · sign in to claude.ai to save it to your account', false); return; }
-  cloudRef = db.collection('data/users/' + uid).doc('save');
   lbRef = db.doc('leaderboard/' + uid);
-  const timer = setTimeout(() => { if (!cloudReady) setAcct('⚠️ Can\'t reach your account yet · saving on this device', false); }, 10000);
-  cloudRef.onSnapshot(snap => {
+  profRef = db.collection('data/users/' + uid).doc('profiles');
+  profRef.onSnapshot(snap => {
     if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
+    profReady = true;
+    const cl = snap.exists && Array.isArray((snap.data() || {}).list) ? snap.data().list : [];
+    mergeProfs(cl);
+    const needs = profs.list.some(p => { const c = cl.find(q => q && q.pid === p.pid); return c ? p.t > (+c.t || 0) : p.t > 0; });
+    if (needs) profPush();
+    if (pfOpen) renderPf(); else if (state !== 'play') buildPicker();
+  }, () => {});
+  cloudAttach();
+}
+// listen to the current player's save doc (detaching from the previous player's)
+let cloudUnsub = null;
+function cloudAttach(){
+  if (cloudUnsub){ cloudUnsub(); cloudUnsub = null; }
+  cloudReady = false; cloudRef = null;
+  if (!cloudDb || !cloudUid || !curPid) return;
+  const ref = cloudRef = cloudDb.collection('data/users/' + cloudUid).doc(curPid === 'main' ? 'save' : 'save-' + curPid);
+  const timer = setTimeout(() => { if (!cloudReady && cloudRef === ref) setAcct('⚠️ Can\'t reach your account yet · saving on this device', false); }, 10000);
+  cloudUnsub = ref.onSnapshot(snap => {
+    if (cloudRef !== ref || snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
     const first = !cloudReady;
     if (first){ cloudReady = true; clearTimeout(timer); }
     const d = snap.exists ? snap.data() : null;
     if (d) applyCloud(d);
     if (first) lbLoadMine();
-    setAcct('☁️ Signed in · progress saved to your account · to switch accounts, sign out of claude.ai', true);
-    // first visit with this account, or this device had something newer: upload it
+    setAcct('☁️ Signed in · progress saved to your account', true);
+    // first visit with this player, or this device had something newer: upload it
     if (first && (!d || saveT > +d.t || owned.size > (d.owned || []).length || maxFt > +d.maxFt || best > +d.best)){
       if (!d && !saveT && !bank && !owned.size && !maxFt && !best) return;  // nothing to save yet
       cloudPush();
     }
-  }, () => { clearTimeout(timer); cloudRef = null; setAcct('⚠️ Couldn\'t reach your account · progress saved on this device', false); });
+  }, () => { clearTimeout(timer); if (cloudRef === ref){ cloudRef = null; setAcct('⚠️ Couldn\'t reach your account · progress saved on this device', false); } });
 }
 
 // ---------- state ----------
@@ -696,7 +963,7 @@ function rollPower(){
 let items = [], pw = {magnet:0, shield:0, star:0, jet:0, double:0, jump:0, slow:0, shrink:0}, pwBanner = {t:0}, flash = 0, pwCount = 0;
 const rainbow = (o = 0) => `hsl(${(time*240 + o) % 360},95%,62%)`;
 let best = 0;
-try { best = +localStorage.getItem('skydash_best_ft') || 0; } catch(e) {}
+try { best = +localStorage.getItem(LK('skydash_best_ft')) || 0; } catch(e) {}
 
 const $ = id => document.getElementById(id);
 const hud = {dist:$('dist'), lvl:$('lvl'), alt:$('alt'), coins:$('coins'), best:$('best'), rival:$('rival')};
@@ -1070,7 +1337,7 @@ function die(reason){
   state = 'dead'; deadT = 0.9; shake = 14; sfx.die();
   burst(pl.x + pl.w/2, Math.min(pl.y + pl.h/2, H), 28, '#ffcc33', 320, 200, 0.9, 5);
   const s = score(), isNew = s > best;
-  if (isNew){ best = s; try { localStorage.setItem('skydash_best_ft', best); } catch(e) {} hud.best.textContent = best; }
+  if (isNew){ best = s; try { localStorage.setItem(LK('skydash_best_ft'), best); } catch(e) {} hud.best.textContent = best; }
   pl.deathReason = reason; pl.newBest = isNew;
   bank += coinCount;
   recordRun(s);
@@ -1687,6 +1954,7 @@ function showOverlay(title, msg, statsHTML, btn, picker = true){
   if (shopOpen) closeShop();
   if (lbOpen) closeLb();
   if (trOpen) closeTr();
+  if (pfOpen && curPid) closePf();
   if (picker) buildPicker();
   overlay.classList.remove('hidden');
 }
@@ -1702,7 +1970,7 @@ function buildPicker(){
   $('skinName').textContent = ch.name;
   $('skinPerk').textContent = ch.perk ? '✨ Perk: ' + ch.perkText : '';
   $('bankA').textContent = bank.toLocaleString();
-  renderMenuComp();
+  renderMenuComp(); renderWho();
   if (shopOpen) buildShop();
 }
 let shopOpen = false, confirmIdx = -1;
@@ -1757,6 +2025,7 @@ function cycleChar(dir){
   saveProgress(); buildPicker();
 }
 function start(){
+  if (!curPid){ openPf('pick'); return; }            // signed out: pick a player first
   ensureAudio();
   if (state === 'pause'){ state = 'play'; overlay.classList.add('hidden'); return; }
   reset(); state = 'play'; overlay.classList.add('hidden');
@@ -1785,6 +2054,7 @@ function press(){ ensureAudio(); if (state === 'play'){ pl.buffer = 0.16; pl.hel
 function release(){ if (state === 'play' && pl.held){ pl.held = false; if (pw.jet > 0) return; { const c = CUT*jumpMul(spaceAt(pl.x)); if (pl.vy < c) pl.vy = c; } } }
 
 addEventListener('keydown', e => {
+  if (pfOpen){ if (e.code === 'Escape' && curPid) closePf(); return; }   // typing a handle or PIN
   const jumpKey = e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW';
   if (jumpKey) e.preventDefault();
   if (e.repeat) return;
@@ -1807,6 +2077,7 @@ $('play').addEventListener('click', () => { mode = 'normal'; start(); });
 $('shopBtn').addEventListener('click', e => { e.stopPropagation(); openShop(); });
 $('shopBack').addEventListener('click', e => { e.stopPropagation(); closeShop(); });
 $('lbBtn').addEventListener('click', e => { e.stopPropagation(); openLb(); });
+$('pfBtn').addEventListener('click', e => { e.stopPropagation(); openPf('pick'); });
 $('trBtn').addEventListener('click', e => { e.stopPropagation(); openTr(); });
 $('trBack').addEventListener('click', e => { e.stopPropagation(); closeTr(); });
 $('dailyBtn').addEventListener('click', e => { e.stopPropagation(); mode = 'daily'; start(); });
@@ -1832,6 +2103,7 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 buildPicker();
+if (!curPid) openPf('pick');
 cloudInit();
 reset();
 pl.y = -999; // hide the player behind the menu; it's placed properly on Play

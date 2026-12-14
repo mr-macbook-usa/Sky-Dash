@@ -117,3 +117,15 @@ Press **🏆 Leaderboard** on the main menu to see the top 50 best distances of 
 - **🏅 Trophies & stats**: 25 trophies (distance, coins, stomps, jetpack, shop, ranks, Podium, Champion, Daily Champion…) plus lifetime stats: runs, total distance, coins, stomps, jetpack rides, players overtaken.
 
 Records and trophies are saved to your account and merged across devices. The leaderboards show your claude.ai name. You can hide yourself from every board at once.
+
+## Players, handles & PINs
+
+Several people can share one device (and one claude.ai account) with their own progress:
+
+- The **👤 name / Switch player / Sign out** button at the top of the menu opens **Who's playing?**
+- **+ New player**: choose a **handle** (2–16 letters, numbers, spaces, `_ . -`) and an optional **PIN** (4–12 characters). Each player has their own coins, skins, records, trophies and leaderboard entry, and their handle is what the leaderboards show.
+- **🚪 Sign out** returns to the player list; nobody can play until a player is picked. Players with a PIN must enter it to sign in (5 wrong tries locks it for 30 seconds).
+- **✏️ Edit** changes your handle, sets/changes/removes your PIN, or deletes the player and all their progress.
+- Your existing progress becomes **Player 1**. Give it a handle in Edit; until then the boards show your claude.ai name.
+
+The PIN is a light lock for people sharing a device, not bank-grade security: the game runs entirely in the browser with no server of its own. PINs are stored only as salted hashes in the account's private save, never as typed. Don't reuse a real password as your PIN. Players live inside the claude.ai account that created them; to reach a different claude.ai account's players, switch claude.ai accounts as described above.
