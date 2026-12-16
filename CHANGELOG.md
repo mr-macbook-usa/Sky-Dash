@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### 🎮 Handheld version
+- New offline version for the **Anbernic RG35XX Pro** and other PortMaster handhelds, in `handheld/`. It's written for the LÖVE 11.5 engine.
+- Same runs, sky layers, monsters, power-ups, all 117 skins, the shop, trophies, stats and the Daily Challenge (the same course as the web version each day).
+- Button controls and menus for the handheld; progress saved on the device. No online accounts or leaderboards.
+- `handheld/SkyDash.zip` is ready to copy to the SD card. `handheld/build.sh` rebuilds it.
+
 ## v1.1.0
 
 ### 👤 Players, log in and sign out

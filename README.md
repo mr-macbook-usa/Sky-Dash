@@ -6,6 +6,10 @@ An endless auto-runner platformer in a single HTML file. Run forever, it only ge
 
 Open `index.html` in any modern browser — no build step or server needed.
 
+## Handheld version (Anbernic RG35XX Pro / PortMaster)
+
+An offline copy of the game for handhelds lives in [`handheld/`](handheld/). It has the full game, all 117 skins, the shop, trophies and the Daily Challenge, with saves on the device. Download [`handheld/SkyDash.zip`](handheld/SkyDash.zip) and follow the steps in [`handheld/README.md`](handheld/README.md).
+
 ## Controls
 
 - **Space / ↑ / W / tap** — jump (hold for a higher jump)

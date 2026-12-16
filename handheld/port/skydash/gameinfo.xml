@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<gameList>
+  <game>
+    <path>./Sky Dash.sh</path>
+    <name>Sky Dash</name>
+    <desc>An endless auto-runner that climbs through the real layers of the sky into space. Jump, stomp monsters, grab power-ups and collect 117 skins.</desc>
+    <developer>mr-macbook-usa</developer>
+    <publisher>self-published</publisher>
+    <genre>Platformer</genre>
+    <image>./skydash/screenshot.png</image>
+  </game>
+</gameList>

@@ -1,0 +1,32 @@
+{
+  "version": 4,
+  "name": "skydash.zip",
+  "items": [
+    "Sky Dash.sh",
+    "skydash"
+  ],
+  "items_opt": null,
+  "attr": {
+    "title": "Sky Dash",
+    "porter": [
+      "mr-macbook-usa"
+    ],
+    "desc": "An endless auto-runner that climbs through the real layers of the sky into space. Jump, stomp monsters, grab power-ups like the ULTRA RARE jetpack and collect 117 skins.",
+    "desc_md": null,
+    "inst": "Ready to run. Needs the love_11.5 runtime.",
+    "inst_md": null,
+    "genres": [
+      "platformer",
+      "arcade"
+    ],
+    "image": {},
+    "rtr": true,
+    "exp": false,
+    "runtime": ["love_11.5"],
+    "store": [],
+    "availability": "full",
+    "reqs": [],
+    "arch": ["aarch64"],
+    "min_glibc": ""
+  }
+}
