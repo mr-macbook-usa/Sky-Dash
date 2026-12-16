@@ -2,6 +2,8 @@
 
 The handheld version of Sky Dash. It's written for the [LÖVE](https://love2d.org) 11.5 engine and packaged as a [PortMaster](https://portmaster.games) port. It was made for the **Anbernic RG35XX Pro** on the stock Anbernic OS. It should also run on other PortMaster devices with an aarch64 (64-bit ARM) chip.
 
+Tested on a real RG35XX Pro running muOS 2606 Andromeda: it runs smoothly with the button controls below.
+
 It is an **offline** version of the web game. It has the same runs, sky layers, monsters, power-ups (including the ULTRA RARE jetpack), all 117 skins, the shop, trophies, stats and the Daily Challenge. The Daily Challenge uses the same course as the web version each day. Progress is saved on the device. It has no online accounts or leaderboards.
 
 ## Install on an RG35XX Pro (stock Anbernic OS)
@@ -21,12 +23,14 @@ If it doesn't start, look in `skydash/log.txt` on the SD card for the error.
 
 muOS comes with PortMaster. It keeps the port launchers and the port folders in **two different places** on the SD card:
 
-1. Open **PortMaster** on the handheld while on Wi-Fi, and download **love_11.5** under **Options → Runtime Manager**.
+1. Open **PortMaster** on the handheld while on Wi-Fi, and download **love_11.5** under **Options → Runtime Manager**. If it isn't listed there, install the free LÖVE game **100 Lil Jumps** from PortMaster; that downloads the runtime too.
 2. Unzip `SkyDash.zip` on your computer.
 3. Copy **`Sky Dash.sh`** into **`ROMS/Ports/`** on the SD card.
 4. Copy the **`skydash`** folder into **`ports/`** at the top level of the SD card. Create that folder if it isn't there yet.
 5. If your games are on a second card in the TF2 slot, use `ROMS/Ports/` and `ports/` on **that** card instead.
 6. Start **Sky Dash** from **Explore Content → Ports**.
+
+When you update later, copy only the new `skydash.love` into `ports/skydash`. Your progress is in `ports/skydash/conf`, so keep that folder.
 
 (These folders match what PortMaster itself uses on muOS: `/mnt/mmc/ROMS/Ports` and `/mnt/mmc/ports`, or `/mnt/sdcard/...` for a second card.)
 
