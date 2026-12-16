@@ -17,6 +17,19 @@ You need a USB micro SD card reader for your computer.
 
 If it doesn't start, look in `skydash/log.txt` on the SD card for the error.
 
+## Install on muOS
+
+muOS comes with PortMaster. It keeps the port launchers and the port folders in **two different places** on the SD card:
+
+1. Open **PortMaster** on the handheld while on Wi-Fi, and download **love_11.5** under **Options → Runtime Manager**.
+2. Unzip `SkyDash.zip` on your computer.
+3. Copy **`Sky Dash.sh`** into **`ROMS/Ports/`** on the SD card.
+4. Copy the **`skydash`** folder into **`ports/`** at the top level of the SD card. Create that folder if it isn't there yet.
+5. If your games are on a second card in the TF2 slot, use `ROMS/Ports/` and `ports/` on **that** card instead.
+6. Start **Sky Dash** from **Explore Content → Ports**.
+
+(These folders match what PortMaster itself uses on muOS: `/mnt/mmc/ROMS/Ports` and `/mnt/mmc/ports`, or `/mnt/sdcard/...` for a second card.)
+
 ## Controls
 
 | Button        | In a run              | In menus                     |
